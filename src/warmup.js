@@ -35,7 +35,7 @@ export async function warmDevice(g,progress,interior=false){
   const seen=new Set()
   const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root,
     g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh]
-  if(g.crashes){
+  if(g.crashes&&!g.car.data?.isTruck){
     g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
     g.impactPrograms??=impactPrograms([g.car,g.reflector],g.crashes)
     main.splice(2,0,...g.impactPrograms,g.crashes.root)

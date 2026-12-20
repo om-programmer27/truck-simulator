@@ -25,7 +25,7 @@ for(const dir of ['plates','models','surface','sound']){
     order.push(dir+'/'+name)
   }
 }
-order.push(modulePath)
+order.push('Truck.glb',modulePath)
 const temporary=folder+'/Strada.partial'
 const handle=await open(temporary,'w')
 try{
@@ -33,7 +33,7 @@ try{
   for(const name of order){
     const type=kinds[extname(name)]||'application/octet-stream'
     let contents=await readFile('dist/'+name)
-    const zip=/\.(bin|car|js)$/.test(name)
+    const zip=/\.(bin|car|js|glb)$/.test(name)
     if(zip)contents=gzipSync(contents,{level:7})
     const encoded=contents.toString('base64')
     const tag='<script type="application/octet-stream" data-file="'+name+'" data-type="'+type+'"'+(zip?' data-gzip':'')+'>'

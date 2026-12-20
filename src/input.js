@@ -4,12 +4,14 @@ import {Feedback} from './feedback.js'
 
 const commands={
   Escape:'pause',KeyP:'photo',KeyH:'hud',KeyC:'camera',KeyV:'pilot',
-  KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift'
+  KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift',
+  KeyT:'range',KeyJ:'jake',KeyK:'retarder',KeyL:'diffLock',
+  KeyI:'highBeam',Comma:'signalLeft',Period:'signalRight',KeyY:'hazards',KeyO:'wipers'
 }
 const directions={
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'throttle',ArrowDown:'brake',
   KeyW:'throttle',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'hand',
-  KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back'
+  KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back',KeyG:'horn'
 }
 const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
 const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyP','Escape','KeyV',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
@@ -24,7 +26,7 @@ export class Input {
     this.feedback=new Feedback()
     this.readPads=true
     this.controller=false
-    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0}
+    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,horn:0}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
@@ -61,11 +63,11 @@ export class Input {
     this.feedback.stop()
     this.keys.clear()
     this.deck.clear()
-    this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=0
+    this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=this.values.horn=0
   }
   read(){
     const {app,values:v}=this
-    v.turn=v.throttle=v.brake=v.hand=v.look=v.back=0
+    v.turn=v.throttle=v.brake=v.hand=v.look=v.back=v.horn=0
     const apply=type=>{
       if(type==='left')v.turn--
       else if(type==='right')v.turn++

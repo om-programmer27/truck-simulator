@@ -73,10 +73,11 @@ export async function readSurface(maps){
 // and aero. 102–110 carry mechanical damage and wheel rates.
 export class SonicState{
   constructor(){
-    this.packet=new Float32Array(111)
+    this.packet=new Float32Array(116)
     this.sites=new Roadside()
-    this.packet[0]=926
+    this.packet[0]=630
     this.packet[10]=this.packet[19]=this.packet[44]=1
+    this.packet[114]=.96
     this.voices=Array(5).fill(null)
     this.gears=new Uint8Array(5)
     this.serial=0
@@ -97,7 +98,8 @@ export class SonicState{
     p[38]=p[39]=p[40]=0
     if(camera!==4){this.cockpit=false;return}
     const old=this.blade,dt=t-this.bladeTime
-    const phase=advanceWiper(old,this.bladeTime,t,this.rain)
+    const mode=s.wiperMode??0
+    const phase=s.wiperPhase??advanceWiper(old,this.bladeTime,t,this.rain,mode)
     if(this.cockpit&&dt>0&&dt<.45){
       if(phase<old)p[40]=this.rain>.003?-1:-2
       else if(old<.5&&phase>=.5)p[40]=1
@@ -217,6 +219,11 @@ export class SonicState{
     p[108]=vel*(1-.075*s.abs+.081*s.tcs)*(1-s.hand)/(cfg.radius*2*Math.PI)
     p[109]=clamp((s.ride?.vibration||0)*125,-1,1)
     p[110]=s.competing?1:0
+    p[111]=s.jakeActive?1:0
+    p[112]=clamp((s.retarder||0)/3,0,1)
+    p[113]=s.highBeam?1:0
+    p[114]=clamp((s.airPressure??115)/120,0,1)
+    p[115]=s.wiperMode??0
     p[35]=p[36]=0
     if(this.village){
       for(const basin of basins){

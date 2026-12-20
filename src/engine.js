@@ -24,9 +24,10 @@ export class MotorSynth{
     this.traffic=new Traffic(sampleRate,bank)
     this.weather=new Weather(sampleRate,bank)
     this.field=new Field(sampleRate,bank)
-    this.target=new Float32Array(111)
-    this.target[0]=926
+    this.target=new Float32Array(116)
+    this.target[0]=630
     this.target[10]=this.target[19]=this.target[44]=1
+    this.target[114]=.96
     this.val=this.target.slice()
     this.delta=new Float32Array(this.val.length)
     this.slew=new Float64Array(this.val.length)

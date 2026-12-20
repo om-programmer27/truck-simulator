@@ -226,12 +226,35 @@ function fracture(ctx,x,y,strength,side,seed,door){
 }
 
 // One cycle is out and back. The motor and cabin audio share this clock.
-// On leaving rain the blades complete the current cycle before parking.
-export function advanceWiper(phase,lastTime,t,rain){
+// wiperMode: 0=Off, 1=Intermittent, 2=Low, 3=High. When undefined, falls back
+// to automatic rain-sensing behaviour for legacy callers.
+export function advanceWiper(phase,lastTime,t,rain,wiperMode){
   const dt=t-lastTime
+  if(dt<0||dt>.45||lastTime<0){
+    if(wiperMode===0)return 0
+    if(wiperMode===1)return ((t*.28)%1)<.45?(((t*.28)%1)/.45):0
+    if(wiperMode===2)return (t*.74)%1
+    if(wiperMode===3)return (t*1.32)%1
+    return rain>.003?(t*(.535+rain*.642))%1:0
+  }
+  if(wiperMode!==undefined){
+    if(wiperMode===0){
+      return (phase>0&&phase+dt*.85<1)?phase+dt*.85:0
+    }
+    if(wiperMode===1){
+      // Intermittent: ~0.95s sweep followed by ~2.2s dwell at park
+      if(phase>0){
+        const next=phase+dt*.95
+        return next<1?next:0
+      }
+      return ((t%3.15)<.08)?0.001:0
+    }
+    const hz=wiperMode===3?1.32:.74
+    return (phase+dt*hz)%1
+  }
   const hz=.535+rain*.642
-  if(rain>.003)return dt<0||dt>.45||lastTime<0?(t*hz)%1:(phase+dt*hz)%1
-  if(phase>0&&dt>=0&&dt<.45&&phase+dt*.836<1)return phase+dt*.836
+  if(rain>.003)return (phase+dt*hz)%1
+  if(phase>0&&phase+dt*.836<1)return phase+dt*.836
   return 0
 }
 

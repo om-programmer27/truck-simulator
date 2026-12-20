@@ -22,8 +22,8 @@ const labels={
   layout:['Full','Minimal'],difficulty:difficultyNames,
   quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
-  camera:['Chase','Wide','Hood','Bumper','Cockpit'],
-  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
+  camera:['Chase','Wide','Hood','Bumper','Cabin'],
+  track:tracks,assist:['Tour','Sport'],gearbox:['Auto 12-spd','Manual 12-spd'],rival:['Auto','Pace car','Off']
 }
 function drawRoute(s,imperial,bookmark){
   const c=$('routeMap').getContext('2d')
@@ -147,10 +147,10 @@ export class Menu {
       this.photoIndex=this.app.prefs.camera===4?interiorFirst:0
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
     }else if(page==='garage'||page==='workshop'){
-      if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
+      if(!this.orbit?.garage)this.orbit={azimuth:.75,pitch:.19,radius:11.6,height:1.7,fov:39,shift:.19,garage:true}
     }else if(page==='finish'){
-      this.orbit={azimuth:-.412,pitch:.176,radius:5.72,height:1.04,fov:46,shift:.186,finish:true}
-    }else this.orbit={azimuth:.137,pitch:.246,radius:5.89,height:.966,fov:43,shift:.194}
+      this.orbit={azimuth:-.42,pitch:.17,radius:10.6,height:1.9,fov:44,shift:.18,finish:true}
+    }else this.orbit={azimuth:.14,pitch:.22,radius:10.8,height:1.85,fov:43,shift:.19}
     this.build()
     this.app.invalidate()
   }
@@ -221,7 +221,7 @@ export class Menu {
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
+      const keys=[['Accelerate',['W','↑']],['Air Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Parking Air Brake',['Space']],['Shift Down / Up (12-spd)',['Z','X']],['Range Splitter (L / H)',['T']],['Engine Brake (Jake)',['J']],['Retarder (0–3)',['K']],['Diff Lock',['L']],['High-Beams',['I']],['Turn Signals (L / R)',[',','.']],['Hazard Lights',['Y']],['Windshield Wipers',['O']],['Air Horn (hold)',['G']],['Recover & repair',['R']],['Camera',['C']],['Look left / right / back',['Q','E','B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
       body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0

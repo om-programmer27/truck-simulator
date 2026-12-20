@@ -8,9 +8,9 @@ const wheel=[
   [-.342,1.051,.15,.332,.018,34]
 ]
 const exterior=[
-  {azimuth:0,pitch:.286,height:.81,radius:5.7,fov:38},
-  {azimuth:-.687,pitch:.209,height:.61,radius:6.14,fov:31},
-  {azimuth:2.566,pitch:.175,height:.618,radius:6.293,fov:29}
+  {azimuth:0,pitch:.26,height:1.85,radius:10.8,fov:40},
+  {azimuth:-.68,pitch:.19,height:1.65,radius:11.6,fov:34},
+  {azimuth:2.56,pitch:.16,height:1.65,radius:11.8,fov:32}
 ]
 export const interiorFirst=exterior.length
 export const photoLabels=['Chase','Three-quarter','Nose','Driver','Passenger','Steering wheel','Centre console']

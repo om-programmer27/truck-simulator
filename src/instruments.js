@@ -6,35 +6,45 @@ function arc(angle,r){
   const t=(angle-90)*Math.PI/180
   return [(132+r*Math.cos(t)).toFixed(3),(132+r*Math.sin(t)).toFixed(3)]
 }
-export function dial(limit=7850){
-  const count=Math.ceil(limit/1000),ticks=10*count
+export function dial(limit=2400){
+  const diesel=limit<=3500
+  const maxVal=diesel?Math.ceil(limit/500)*500:Math.ceil(limit/1000)*1000
+  const count=diesel?maxVal/500:maxVal/1000
+  const ticks=diesel?5*count:10*count
   const stop=startAngle+sweep
-  const warning=limit*.89/100
-  const angle=startAngle+warning*sweep/ticks
+  const warning=limit*.88
+  const warnAngle=startAngle+(warning/maxVal)*sweep
+  const ecoStart=diesel?startAngle+(1000/maxVal)*sweep:null
+  const ecoEnd=diesel?startAngle+(1700/maxVal)*sweep:null
   const path=(a,b,r)=>'M'+arc(a,r).join(' ')+'A'+r+' '+r+' 0 '+(b-a>180?1:0)+' 1 '+arc(b,r).join(' ')
   const line=(a,r,r2)=>'M'+arc(a,r).join(' ')+'L'+arc(a,r2).join(' ')
   const mark=(d,col,width)=>'<path d="'+d+'" stroke="'+col+'" stroke-width="'+width+'"/>'
   let major='',mid='',minor='',red='',text=''
   for(let i=0;i<=ticks;i++){
-    const a=startAngle+i*sweep/ticks
-    const l=i%10===0,m=i%5===0
+    const frac=i/ticks
+    const a=startAngle+frac*sweep
+    const l=diesel?(i%5===0):(i%10===0)
+    const m=diesel?(i%5===2||i%5===3):(i%5===0)
     const d=line(a,116.3,l?105.25:m?109.35:112.93)
-    if(i>warning)red+=d
+    const rpmAt=frac*maxVal
+    if(rpmAt>warning)red+=d
     else if(l)major+=d
     else if(m)mid+=d
     else minor+=d
     if(l){
       const xy=arc(a,92.9)
-      text+='<text x="'+xy[0]+'" y="'+(+xy[1]+4.89)+'" fill="'+(i>warning?'#ff8575':'#f9faf9')+'">'+i/10+'</text>'
+      const lbl=diesel?(rpmAt/1000).toFixed(rpmAt%1000===0?0:1):String(i/10)
+      text+='<text x="'+xy[0]+'" y="'+(+xy[1]+4.89)+'" fill="'+(rpmAt>warning?'#ff8575':'#f9faf9')+'">'+lbl+'</text>'
     }
   }
   const track=path(startAngle,stop,122)
+  const ecoArc=ecoStart!=null?mark(path(ecoStart,ecoEnd,122),'#35d477bb',3.6):''
   return '<svg class="rpm" viewBox="0 0 264 264" fill="none" aria-hidden="true">'+
-    mark(track,'#10171c55',4.2)+mark(track,'#fafbf685',1.25)+
-    mark(path(angle,stop,122),'#ff4e3b',3.65)+
+    mark(track,'#10171c55',4.2)+mark(track,'#fafbf685',1.25)+ecoArc+
+    mark(path(warnAngle,stop,122),'#ff4e3b',3.65)+
     '<path id="rpmPath" d="'+track+'" pathLength="100" stroke="#fff" stroke-dasharray="0 100" stroke-width="3.1"/>'+
     mark(minor,'#f9f9f7a8',.845)+mark(mid,'#fcfcfbd4',1.13)+mark(major,'#fff',1.85)+mark(red,'#ff7461',1.28)+
-    '<g text-anchor="middle" font-size="15.3" font-weight="350">'+text+'</g>'+
+    '<g text-anchor="middle" font-size="14.5" font-weight="380">'+text+'</g>'+
     '<g id="needle"><path d="M129.8 3.2H134.2L133.35 26 132 34 130.65 26Z" fill="#ffb951" stroke="#2b170e" stroke-opacity=".31" stroke-width=".58"/></g></svg>'
 }
 // The open shapes keep interior counters clear even at low resolution.

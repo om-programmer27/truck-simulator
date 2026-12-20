@@ -2,33 +2,32 @@ import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
-import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {altitude,bank,bridges,clamp,grade,mix,noise,ranges,smooth} from './route.js'
+import {TRUCK} from './truck-spec.js'
 
 const {abs,exp,max,min}=Math
 // Nominal speed at which a *deep* film starts to lift an unloaded tread.
 // The wide track rubber clears water less readily than the narrower tyres.
 const skimStart=[33,30.5,34]
 
-// Match the STR1 hub coordinates and the additional 34 mm wet tread offset
-// in contact-trails. These positions are relative to the body origin, which
-// is slightly different from the centre of mass used in the yaw equation.
-const patches=[
-  [.842,-1.202,1.338], [.885,-1.317,1.453], [.823,-1.177,1.313]
-].map(([hub,f,r])=>({x:Math.fround(hub)+.034,f:Math.fround(f),r:Math.fround(r)}))
+function contact(x,z){
+  return {x,z,d:0,l:0,ground:0,shoulder:0,paint:0,
+    joint:0,relief:0,travel:0,drag:0,stud:0,clacks:0,strength:0,steel:false}
+}
 
 function wheel(x,z){
-  return {x,z,d:0,l:0,load:0,grip:1,shoulder:0,paint:0,puddle:0,film:0,
-    skim:0,capacity:0,fx:0,fy:0,contactUse:0,...newCasing(),
-    joint:0,relief:0,travel:0,drag:0,stud:0,clacks:0,strength:0,steel:false}
+  return {...contact(x,z),load:0,grip:1,puddle:0,film:0,
+    skim:0,capacity:0,fx:0,fy:0,contactUse:0,...newCasing()}
 }
 
 // State belongs to the car, not the route. Resetting or changing the car
 // clears tyre and damper memory without losing the surface sampling hook.
 export function resetRide(s){
-  const {x,f,r}=patches[s.carId]
+  const {front,rear,offset,rearOffset,trailerAxles}=TRUCK
   s.ride={
-    wheels:[wheel(-x,f),wheel(x,f),wheel(-x,r),wheel(x,r)], // FL FR RL RR
-    burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:x*2,water:0,drag:0,
+    wheels:[wheel(-offset,front),wheel(offset,front),wheel(-rearOffset,rear),wheel(rearOffset,rear)],
+    trailerWheels:trailerAxles.flatMap(z=>[-rearOffset,rearOffset].map(x=>({...contact(x,z),spin:0}))),
+    burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:offset*2,water:0,drag:0,
     frontShock:0,leftShock:0,rack:0,frontRate:0,leftRate:0,rackRate:0,
     pull:0,shoulder:0,heave:0,pitch:0,roll:0,vibration:0
   }
@@ -99,6 +98,12 @@ function split(left,right,total){
   return 2*left.load*right.load*(left.grip-right.grip)/((left.load+right.load)*total)
 }
 
+// The pavement is a height field in route coordinates. A vertical ray hits
+// the same crowned strip as roadData, including on unstreamed road chunks.
+function pavement(d,l){
+  return altitude(d)+l*bank(d)-.00117*l*l
+}
+
 // Called at the physics rate, once per substep. wheel.load is a fraction
 // of the current total normal force. ride.front/rear are friction-weighted
 // fractions of that same force. All heights, travel and distances are m.
@@ -106,7 +111,8 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const ride=s.ride,wheels=ride.wheels
   impactResponse(ride,cfg,dt)
   weightF=clamp(weightF+ride.frontShock,.172,.84)
-  const bridge=ranges(s.d,bridges,5)
+  const bridge=ranges(s.d,bridges,TRUCK.tail)
+  const centre=pavement(s.d,s.l),slope=grade(s.d),cant=bank(s.d)
   const wet=s.wetness*(1-.64*s.lamps)
   const sampler=wet>0&&typeof s.sampleWater==='function'?s.sampleWater:null
   const loss=.016+.073*smooth(7,47,speed)+.012*s.rain
@@ -117,26 +123,49 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const follow=1-exp(-dt*57)
   const filter=1-.77*smooth(27,78,speed)
   let sum=0,edge=0
-  for(let i=0;i<4;i++){
-    const w=wheels[i]
-    const axle=i<2?weightF:1-weightF
-    const load=axle*(i%2?1-left:left)
+  for(let i=0;i<4+ride.trailerWheels.length;i++){
+    const w=i<4?wheels[i]:ride.trailerWheels[i-4]
     const d=s.d-(w.z*cy+w.x*sy),l=s.l+(w.x*cy-w.z*sy)
     const previous=abs(w.d-d)<1.5?w.d:d
     w.d=d
     w.l=l
-    const lane=abs(l)
-    w.shoulder=smooth(3.71,4.36,lane)
-    edge=max(edge,w.shoulder)
-    // Continuous white edge and the short centre dashes. A 150 mm tread
-    // footprint rounds the raised paint and its lower wet friction.
+    // Subtract the tangent plane already applied by the renderer. Move the
+    // contact datum with the grade so a crest doesn't produce a false impact.
+    const ground=clamp(pavement(d,l)-centre+w.z*slope-w.x*cant,-.12,.12)
+    w.travel+=ground-w.ground
+    w.ground=ground
+    // Each dual hub has two tread centres 344 mm apart on the scaled
+    // truck. Only the nearer tread touches a line, stud or shoulder.
+    const lane=abs(l),twin=i<2?0:.172*abs(cy)
+    w.shoulder=smooth(3.71,4.36,lane+twin)
     const dash=abs(((d+5)%9+9)%9-4.5)
-    w.paint=1-smooth(.019,.151,abs(lane-3.937))+
-      (1-smooth(.019,.151,lane))*(1-smooth(1.63,1.78,dash))
+    w.paint=1-smooth(.019,.151,abs(abs(lane-3.937)-twin))+
+      (1-smooth(.019,.151,abs(lane-twin)))*(1-smooth(1.63,1.78,dash))
+    const outer=l+Math.sign(l)*twin
+    w.stud=lane+twin>3.86?shoulderContact(previous,d,outer,w):0
+
+    // A repeatable, spatial profile. Long settlement undulations are
+    // shared by both tracks. Shorter roughness and gutter texture differ
+    // per side, and the tyre filters the fine detail at motorway speeds.
+    w.joint=bridge?seam(previous,d,bridge):0
+    const deck=bridge?smooth(0,3,min(d-bridge[0],bridge[1]-d)):0
+    const broad=noise(d*.122+73,l*.19)*.0053
+    const grain=noise(d*.437,l*.59-123)*.00235
+    const fine=noise(d*1.18+13,l*1.263)*(.0011+w.shoulder*.014)*filter
+    w.relief=ground+move*((broad+grain+fine)*(1-.491*deck)+.00093*w.paint-
+      .0063*w.joint-.0012*w.shoulder+.0082*w.stud*(.44+.56*filter))
+    // The free-rolling trailer axles follow their own surface hits. The
+    // existing force solver distributes the rig's weight over four patches.
+    if(i>=4){
+      w.travel+=(w.relief-w.travel)*follow
+      continue
+    }
+    edge=max(edge,w.shoulder)
+    const axle=i<2?weightF:1-weightF
+    const load=axle*(i%2?1-left:left)
     const sample=sampler?sampler(l,d):0
     w.puddle=Number.isFinite(sample)?clamp(sample,0,1)*wet:0
     w.film=wet>0?mix(w.film,w.puddle,w.puddle>w.film?join:shed):0
-    w.stud=lane>3.86?shoulderContact(previous,d,l,w):0
     // At speed a continuous pool can support part of the footprint. A
     // lightly loaded or deflating tyre clears it less readily. A damp
     // road without standing water never produces this extra loss.
@@ -147,17 +176,6 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     }else w.skim=0
     w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim
     w.drag=filmDrag*w.film+.076*speed*w.shoulder+.176*w.skim
-
-    // A repeatable, spatial profile. Long settlement undulations are
-    // shared by both tracks. Shorter roughness and gutter texture differ
-    // per side, and the tyre filters the fine detail at motorway speeds.
-    w.joint=bridge?seam(previous,d,bridge):0
-    const deck=bridge?smooth(0,3,min(d-bridge[0],bridge[1]-d)):0
-    const broad=noise(d*.122+73,l*.19)*.0053
-    const grain=noise(d*.437,l*.59-123)*.00235
-    const fine=noise(d*1.18+13,l*1.263)*(.0011+w.shoulder*.014)*filter
-    w.relief=move*((broad+grain+fine)*(1-.491*deck)+.00093*w.paint-
-      .0063*w.joint-.0012*w.shoulder+.0082*w.stud*(.44+.56*filter))
     // A pinched sidewall increases drag and loses grip before deflation.
     // Its flat spot returns once per wheel revolution, including in reverse.
     stepCasing(s,w,i,dt,speed,load,move)
@@ -203,8 +221,10 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   s.curb=smooth(.23,1,edge)*smooth(1,15,speed)
   const lf=fl.travel-fl.fold,rf=fr.travel-fr.fold,lb=rl.travel-rl.fold,rb=rr.travel-rr.fold
   const f=(lf+rf)*.5,r=(lb+rb)*.5
-  ride.pitch=(f-r)/cfg.wb
-  ride.roll=(rf+rb-lf-lb)*.5/ride.track
+  // Use the measured hub spacing here. The chassis steering solver keeps
+  // each model's effective wheelbase and handling characteristics.
+  ride.pitch=(f-r)/(TRUCK.rear-TRUCK.front)
+  ride.roll=.25*((rf-lf)/TRUCK.offset+(rb-lb)/TRUCK.rearOffset)
   ride.heave=weightF*f+(1-weightF)*r
   const vibration=clamp((rough*1.18+ride.heave*.48)*smooth(2,27,speed),-.008,.008)
   ride.vibration=mix(ride.vibration,vibration,1-exp(-36*dt))

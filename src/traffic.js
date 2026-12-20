@@ -1,6 +1,6 @@
 import {variantAt,localTint} from './fleet.js'
 import {resetRace,stepRace} from './race.js'
-import {paint} from './motor.js'
+import {paint,trafficSpecs} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
@@ -213,7 +213,7 @@ function moveCar(t,dt){
   const u=t.speed
   const k=curve(t.d)
   const ref=t.sign
-  const cfg=setup[t.id]
+  const cfg=trafficSpecs[t.id]||setup[t.id]
   if(t.wrecked||t.delay>0){
     t.delay=max(0,t.delay-dt)
     t.brake=1

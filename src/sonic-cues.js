@@ -61,6 +61,7 @@ export class AcousticCues{
     for(let i=0;i<samples.length;i++)samples[i]=this.rng()*2-1
   }
   clear(all=false){
+    this.airHorn(false)
     if(this.ring){
       this.ring.bend.stop(this.ac.currentTime+.026)
       this.ring=null
@@ -393,8 +394,89 @@ export class AcousticCues{
       case 'start':
         this.contact('engage',.131,.003,-.092,.94)
         break
+      case 'airRelease':
+        this.airBrakeRelease(data,state)
+        break
+      case 'rangeShift':
+        this.rangeShift(data,state)
+        break
+      case 'signalClick':
+        this.signalClick(!!data)
+        break
+      case 'switchClick':
+        this.switchClick(!!data)
+        break
+      case 'horn':
+        this.airHorn(!!data)
+        break
       default:this.menu(action,track)
     }
+  }
+  // Pressurized air-brake release hiss (pssshh-t!)
+  airBrakeRelease(data={},state){
+    const strength=clamp(data.strength??.6,.2,1)
+    const inside=state?.packet?.[14]||0
+    const gain=(.14+.22*strength)*(1-.36*inside)
+    const len=.22+.24*strength
+    this.play(3900,1450,len,gain,0,-.12,.95,.006,this.world,2400)
+    this.play(6200,2600,len*.72,gain*.42,.008,.12,1.4,.005,this.world)
+    this.play(220,90,.09,.07*strength,0,0,0,.003,this.world)
+  }
+  // Pneumatic splitter hiss + mechanical clunk when toggling Low/High range
+  rangeShift(high,state){
+    const inside=state?.packet?.[14]||0
+    const vol=.16*(1-.25*inside)
+    this.play(high?3200:2600,high?1700:1300,.14,vol,0,.08,1.3,.005)
+    this.contact('lever',.14*(.8+.3*inside),0,.14,high?1.08:.86)
+  }
+  // Dual-pitch turn signal / hazard relay click (tick / tock)
+  signalClick(on){
+    const base=on?1480:1120
+    this.play(base,base*.42,.024,.068,0,-.18,0,.001,this.ui)
+    this.play(base*2.1,base*.9,.018,.045,0,-.18,2.2,.001,this.ui)
+  }
+  // Heavy dashboard rocker switch snap
+  switchClick(on){
+    const base=on?920:690
+    this.play(base,base*.38,.032,.075,0,.06,0,.001,this.ui)
+    this.play(2400,1100,.022,.038,0,.06,1.8,.001,this.ui)
+  }
+  // Sustained dual-tone commercial semi-truck air horn (165 Hz + 207 Hz brass chord)
+  airHorn(on){
+    const ac=this.ac,now=ac.currentTime
+    if(!on){
+      if(this.hornNodes){
+        const {gain,oscs,nodes}=this.hornNodes
+        this.hornNodes=null
+        try{
+          gain.gain.cancelScheduledValues(now)
+          gain.gain.setTargetAtTime(0,now,.04)
+          for(const o of oscs)o.stop(now+.22)
+          setTimeout(()=>{for(const n of nodes)try{n.disconnect()}catch{}},260)
+        }catch{}
+      }
+      return
+    }
+    if(this.hornNodes)return
+    const filter=ac.createBiquadFilter()
+    filter.type='bandpass'
+    filter.frequency.value=640
+    filter.Q.value=.95
+    const gain=ac.createGain()
+    gain.gain.setValueAtTime(0,now)
+    gain.gain.linearRampToValueAtTime(.22,now+.035)
+    filter.connect(gain)
+    gain.connect(this.world)
+    const freqs=[164.8, 207.6, 329.6, 415.3]
+    const oscs=freqs.map((f,i)=>{
+      const o=ac.createOscillator()
+      o.type=i<2?'sawtooth':'triangle'
+      o.frequency.value=f*(i%2?1.003:.997)
+      o.connect(filter)
+      o.start(now)
+      return o
+    })
+    this.hornNodes={gain,oscs,nodes:[filter,gain,...oscs]}
   }
   // A glancing scrape catches the supports at the actual four-metre spacing.
   rail(s,prev){

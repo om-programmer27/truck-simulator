@@ -130,14 +130,60 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 .rpm{position:absolute;inset:0;width:100%;height:100%;font-family:Bahnschrift,"Segoe UI",sans-serif}
 #speed{position:absolute;width:1px;height:1px;white-space:nowrap;clip-path:inset(50%);overflow:hidden}
 #gear,#speedFace,#units,.assists{position:absolute;left:50%;transform:translate(-50%,-50%)}
-#gear{top:29.9%;min-width:1.34em;height:1.28em;padding:.089em .17em 0;font-weight:350;font-size:.093em;border:1px solid #ffffff91;border-radius:.15em;display:grid;place-items:center}
+#gear{top:29.9%;min-width:1.62em;height:1.28em;padding:.089em .2em 0;font-weight:460;font-size:.089em;border:1px solid #ffffff91;border-radius:.15em;display:grid;place-items:center;letter-spacing:.03em}
 #speedFace{top:54.3%;width:.644em;height:.29723em;color:#fff;filter:drop-shadow(0 1px 3px #0008)}
-#units{top:73.75%;font-weight:360;font-size:max(.056em,10px);color:#ffffffce;white-space:nowrap}
-.assists{display:flex;align-items:center;justify-content:center;top:89%;width:92%;line-height:1.24;font-size:max(.048em,9px);font-weight:440;letter-spacing:.11em}
+#units{top:71.2%;font-weight:360;font-size:max(.054em,10px);color:#ffffffce;white-space:nowrap}
+.assists{display:flex;align-items:center;justify-content:center;top:90.5%;width:92%;line-height:1.24;font-size:max(.048em,9px);font-weight:440;letter-spacing:.11em}
 #abs,#tcs{position:absolute;color:#ffcf61;opacity:0;transition:opacity .2s ease}
 #abs{left:10%}#tcs{right:10%}
 #tcs.active,#abs.active{opacity:1;transition:none}
 #driveMode{color:#ffffffdc}
+/* Commercial Truck Air Brake Pressure Bar inside Instrument Cluster */
+#airGauge{
+ position:absolute;left:50%;top:80.5%;transform:translate(-50%,-50%);
+ display:flex;align-items:center;gap:.035em;width:68%;font-size:max(.044em,9px);
+ font-weight:500;letter-spacing:.08em;color:#dce8ec;text-shadow:0 1px 2px #000b
+}
+#airGauge .airTrack{flex:1;height:.38em;background:#ffffff29;border-radius:99px;overflow:hidden}
+#airFill{display:block;width:100%;height:100%;background:#5be398;transform-origin:left;transform:scaleX(.96);transition:transform .12s linear,background .18s ease}
+#airGauge b{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+#airGauge.warn #airFill{background:#ffbf38}
+#airGauge.warn b{color:#ffcf64}
+#airGauge.crit #airFill{background:#ff4b3a}
+#airGauge.crit{color:#ff7869;animation:truckPulse .6s ease-in-out infinite alternate}
+/* Interactive Truck Systems Status Bar */
+#truckBar{
+ position:absolute;left:50%;bottom:calc(var(--bottom)*.55);transform:translateX(-50%);
+ display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:8px;
+ background:linear-gradient(180deg,#0e141ac9,#080c11db);
+ border:1px solid #ffffff24;box-shadow:0 4px 18px #00000066;pointer-events:auto;
+ backdrop-filter:blur(6px);z-index:2;max-width:60vw;overflow-x:auto
+}
+.truckBtn{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ min-width:44px;height:36px;padding:2px 6px;border-radius:5px;
+ border:1px solid #ffffff1a;background:#1a222a8c;color:#9aa8b2;
+ font-size:9px;font-weight:550;letter-spacing:.06em;line-height:1.15;
+ transition:background .12s,color .12s,border-color .12s,box-shadow .12s
+}
+.truckBtn b{font-size:10px;font-weight:650;letter-spacing:.08em}
+.truckBtn span{font-size:8px;opacity:.85;margin-top:1px}
+.truckBtn.sig{min-width:30px;font-size:13px;padding:2px 4px}
+.truckBtn:hover{border-color:#ffffff55;color:#eef4f6}
+.truckBtn.lit-sig{color:#2cff7e;border-color:#2cff7e;background:#103a22e0;box-shadow:0 0 10px #2cff7e66}
+.truckBtn.lit-amber{color:#ffca45;border-color:#ffbf38;background:#3a2b0ee0;box-shadow:0 0 9px #ffbf3844}
+.truckBtn.lit-active{color:#151612;border-color:#ffe082;background:#ffaa22;box-shadow:0 0 14px #ff9900bb}
+.truckBtn.lit-blue{color:#66b8ff;border-color:#449eff;background:#0f2848e0;box-shadow:0 0 10px #449eff66}
+.truckBtn.armed-red{border-color:#ff554488;color:#ff8a7a}
+.truckBtn.lit-red{color:#fff;border-color:#ff4b3a;background:#d9281ae8;box-shadow:0 0 12px #ff4b3a99}
+.truckBtn.lit-cyan{color:#7af0ff;border-color:#4dd4e8;background:#0f343de0;box-shadow:0 0 9px #4dd4e855}
+@keyframes truckPulse{from{opacity:.72}to{opacity:1}}
+@media(max-width:980px){
+ #truckBar{bottom:8px;gap:3px;padding:3px 4px;max-width:94vw}
+ .truckBtn{min-width:36px;height:32px;padding:2px 4px}
+ .truckBtn b{font-size:9px}
+}
+@media(pointer:coarse){#truckBar{display:none}}
 #signal{position:absolute;top:calc(var(--bottom)*1.24);left:50%;transform:translateX(-50%);font-size:calc(var(--type)*.75);font-weight:450;letter-spacing:.03em;color:#ffd782;white-space:pre;text-shadow:0 1px 3px #000,0 2px 9px #000}
 #signal:empty{display:none}
 .compact .navigator,.compact .rpm,.compact .objectiveTitle,.compact .assists{display:none}

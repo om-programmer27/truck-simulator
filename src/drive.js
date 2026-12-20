@@ -1,3 +1,4 @@
+import {advanceWiper} from './cockpit-weather.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
@@ -63,7 +64,7 @@ export class Drive {
     if(changed)resetRide(this)
     this.gear=1
     this.shift=0
-    this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
+    this.rpm=clamp(this.setRatio(true),630,this.maxRPM)
   }
   reset(distance=0,mode=this.mode){
     if(mode!=='pair')this.pair=null
@@ -111,7 +112,7 @@ export class Drive {
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
     this.vel=speed
-    this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
+    this.rpm=clamp(this.setRatio(true),630,this.maxRPM)
     this.prevHeading=heading(d)
     this.passing=null
     this.nextPlan=0
@@ -130,11 +131,78 @@ export class Drive {
     return this.autopilot
   }
   paddle(direction){
-    if(!this.manual||this.wrecked||this.finished||this.gear<0||!this.started)return false
+    if(this.wrecked||this.finished||this.gear<0||!this.started)return false
     if(this.autopilot)this.toggleCruise()
+    // Allow immediate manual 12-speed shifting when pressing Z/X
+    if(!this.manual)this.manual=true
     if(this.request||Math.abs(direction)!==1)return false
     this.request=direction
     return true
+  }
+  toggleRange(){
+    if(this.wrecked||this.finished)return false
+    this.range=this.range?0:1
+    if(this.gear>0){
+      const local=((this.gear-1)%6)+1
+      this.gear=this.range?local+6:local
+    }
+    this.event('rangeShift',this.range)
+    return this.range
+  }
+  toggleJake(){
+    this.jakeBrake=!this.jakeBrake
+    this.event('switchClick',this.jakeBrake)
+    return this.jakeBrake
+  }
+  cycleRetarder(dir=1){
+    this.retarder=((this.retarder||0)+dir+4)%4
+    this.event('switchClick',this.retarder>0)
+    return this.retarder
+  }
+  toggleDiffLock(){
+    this.diffLock=!this.diffLock
+    this.event('switchClick',this.diffLock)
+    return this.diffLock
+  }
+  toggleHighBeam(){
+    this.highBeam=!this.highBeam
+    this.event('switchClick',this.highBeam)
+    return this.highBeam
+  }
+  toggleSignal(side){
+    if(side<0){
+      this.signalLeft=!this.signalLeft
+      if(this.signalLeft)this.signalRight=false
+    }else{
+      this.signalRight=!this.signalRight
+      if(this.signalRight)this.signalLeft=false
+    }
+    this.signalTimer=0
+    this.signalFlash=!!(this.signalLeft||this.signalRight||this.hazards)
+    this.signalLeftFlash=this.signalFlash&&(this.signalLeft||this.hazards)
+    this.signalRightFlash=this.signalFlash&&(this.signalRight||this.hazards)
+    if(this.signalFlash)this.event('signalClick',true)
+    return side<0?this.signalLeft:this.signalRight
+  }
+  toggleHazards(){
+    this.hazards=!this.hazards
+    this.signalTimer=0
+    this.signalFlash=!!(this.signalLeft||this.signalRight||this.hazards)
+    this.signalLeftFlash=this.signalFlash&&(this.signalLeft||this.hazards)
+    this.signalRightFlash=this.signalFlash&&(this.signalRight||this.hazards)
+    this.event('signalClick',this.hazards)
+    return this.hazards
+  }
+  cycleWipers(){
+    this.wiperMode=((this.wiperMode||0)+1)%4
+    this.event('switchClick',this.wiperMode>0)
+    return this.wiperMode
+  }
+  setHorn(on){
+    const next=!!on
+    if(next===!!this.horn)return
+    this.horn=next
+    this.event('horn',next)
   }
   setRatio(snap=false){return setRatio(this,snap)}
   pace(dt=TICK){return cruiseControls(this,dt)}
@@ -208,6 +276,10 @@ export class Drive {
       for(let i=0;i<count&&!this.finished;i++)this.tick(control,dt/count)
       return
     }
+    // Advance at the fixed physics rate, including the final parking stroke.
+    // Switching cameras or accumulating still samples must never reset a sweep.
+    this.wiperPhase=advanceWiper(this.wiperPhase,this.time,this.time+dt,this.rain,this.wiperMode)
+    this.wiperSweep=(1-Math.cos(this.wiperPhase*Math.PI*2))*.5
     const active=control.throttle||control.brake||control.hand||abs(control.turn)>.12
     if(this.competing){
       this.autopilot=false
@@ -251,6 +323,20 @@ export class Drive {
       }
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
+    // Turn signal & hazard relay flasher (0.42 s half-cycle)
+    if(this.signalLeft||this.signalRight||this.hazards){
+      this.signalTimer=(this.signalTimer||0)+dt
+      if(this.signalTimer>=.42){
+        this.signalTimer-=.42
+        this.signalFlash=!this.signalFlash
+        this.event('signalClick',this.signalFlash)
+      }
+      this.signalLeftFlash=this.signalFlash&&(this.signalLeft||this.hazards)
+      this.signalRightFlash=this.signalFlash&&(this.signalRight||this.hazards)
+    }else{
+      this.signalTimer=0
+      this.signalFlash=this.signalLeftFlash=this.signalRightFlash=false
+    }
     stepCoat(this,dt)
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
@@ -268,7 +354,7 @@ export class Drive {
         this.vel=this.lat=this.sideVel=this.rot=0
         this.throttle=0
         this.brake=this.brakeLight=1
-        this.rpm=985
+        this.rpm=630
         this.gear=1
         this.event('finish')
       }else this.event('split',split)

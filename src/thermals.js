@@ -6,10 +6,12 @@ const {abs,exp,max}=Math
 // fraction, track-to-core conductance (W/K), duct factor, radiating area ×
 // emissivity (m²) and pad fade curve (°C, °C, maximum loss). These are
 // game tunings for the three sizes of drilled rotor in coachwork.py.
+// Heavy commercial air-brake drum/disc thermal capacities (J/K) sized for
+// 15–18.5 tonne semi-trucks descending mountain passes with engine brake support.
 export const brakeSets=[
-  {front:4650,rear:4070,skin:.148,link:237,duct:1,area:.082,soft:433,hot:698,loss:.49},
-  {front:5090,rear:4550,skin:.167,link:316,duct:1.26,area:.091,soft:527,hot:799,loss:.43},
-  {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533}
+  {front:18500,rear:26000,skin:.16,link:420,duct:1.15,area:.24,soft:410,hot:680,loss:.45},
+  {front:21000,rear:29500,skin:.17,link:480,duct:1.25,area:.27,soft:440,hot:720,loss:.42},
+  {front:16500,rear:23000,skin:.15,link:360,duct:1.0,area:.21,soft:380,hot:640,loss:.48}
 ]
 
 function ambient(s,height,shade){

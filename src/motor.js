@@ -10,11 +10,18 @@ import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
 import {attachCabin,glazing} from './glazing.js'
+import {attachTruck,poseTruck} from './truck-model.js'
+
+export const trafficSpecs = [
+  {weight:1510, edge:.994, wb:2.54},
+  {weight:1430, edge:1.04, wb:2.77},
+  {weight:1150, edge:.955, wb:2.49},
+]
 
 export const lineup = [
-  {name:'Corsa 6S', year:'2025', type:'Twin-turbo flat six', power:518, weight:1510, speed:305, grip:1.08, edge:.994, tint:0},
-  {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
-  {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
+  {name:'Strada Cargo 540', year:'2025', type:'13L Turbo-Diesel I6 · 6×4', power:540, weight:16500, speed:135, grip:.86, edge:1.24, tint:0, isTruck:true},
+  {name:'Alpino V8 730',    year:'2026', type:'16L Twin-Turbo V8 · 6×4', power:730, weight:18500, speed:145, grip:.88, edge:1.26, tint:1, isTruck:true},
+  {name:'Vecchio 420',      year:'1988', type:'12L Turbo-Diesel I6 · 6×4', power:420, weight:15000, speed:125, grip:.82, edge:1.22, tint:3, isTruck:true},
 ]
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
@@ -79,6 +86,9 @@ uniform float odometer,damp,rain;
 uniform sampler2D beads;
 uniform samplerCube probe;
 uniform float brake, lamps, interiorShade, reverse;
+#ifdef TRUCK
+uniform vec2 indicators;
+#endif
 #ifdef LITE
 uniform vec4 mirrorLamps;
 #endif
@@ -94,6 +104,13 @@ ${glazing}
 float pow5(float t){float q=t*t;return q*q*t;}
 vec3 finishColor(int m){
   if(m==0)return paintRGB;
+#ifdef TRUCK
+  if(m==21)return paintRGB*.61;
+  if(m==22)return vec3(.75,.87,.96);
+  if(m==23)return vec3(.865,.898,.929);
+  if(m==24)return vec3(.625,.662,.714);
+  if(m==25)return vec3(.99,.59,.041);
+#endif
   if(m==1)return vec3(.025,.038,.049);
   if(m==2)return vec3(.032,.035,.042);
   if(m==3)return vec3(.021,.022,.026);
@@ -247,6 +264,7 @@ void main(){
   if(m==0)spec=.306+.057*damp-.158*satin+.031*nacre;
   if(m==1)spec=.591;
 #ifndef LITE
+  #ifndef TRUCK
   // Only the four bonded window groups. The headlight lenses and
   // reversing camera use the same material tag beyond these limits.
   bool windowPane=m==1&&vLocal.y>.73&&vLocal.z> -1.32&&vLocal.z<1.69;
@@ -259,6 +277,7 @@ void main(){
     transmission=.735-.102*door-.082*rear;
     spec=.151+.026*damp+.052*door+.015*rear;
   }
+  #endif
 #endif
   if(m==5)spec=.836;
   if(m==7)spec=.176;
@@ -269,7 +288,7 @@ void main(){
   if(m==0)lit*=.673+.246*nv+.148*nl;
   vec3 reflection=max(vec3(.0),(env-.227)*1.266+.217)*(1.09+.227*f);
   vec3 color=lit*(1.-.59*coat)+reflection*coat;
-#ifndef LITE
+#if !defined(LITE) && !defined(TRUCK)
   if(windowPane)color=mix(cabinView(vLocal,V,reflection,shade)*transmission,
                           reflection*vec3(.923,.968,1.),coat);
 #endif
@@ -342,6 +361,18 @@ void main(){
   }
   if(m==9)color+=vec3(1.,.139,.074)*(1.34+brake*1.56);
   if(m==8)color+=vec3(1.,.073,.04)*(.16+brake*2.7);
+#ifdef TRUCK
+  // Emission comes from the original lens faces, including the repeaters
+  // in the mirror caps and along the cargo box.
+  if(m==10)color+=vec3(.85,.92,1.)*(.61+.81*lamps);
+  if(m==22)color+=vec3(.58,.69,.8)*(.55+.42*lamps);
+  if(m==7)color+=vec3(.24,.012,.004);
+  if(m==13){
+    float on=vLocal.x<0.?indicators.x:indicators.y;
+    color=color*.48+vec3(1.,.322,.012)*(.19+on*2.6);
+  }
+  if(m==11&&vLocal.z>7.&&abs(vLocal.x)>.45)color+=vec3(.78,.89,1.)*reverse;
+#else
   // The headlamp has a dark convex lens over a reflective cup. Only
   // the small focal image and light pipes are tagged as emitters.
   if(m==1&&wheelFinish.w<2.5&&vLocal.z< -1.54&&abs(vLocal.x)>.38&&vLocal.y>.53){
@@ -371,6 +402,7 @@ void main(){
       color+=vec3(.78,.89,1.)*(vLocal.z>.7?(.08+reverse*1.56):(.76+1.23*lamps));
     }
   }
+#endif
   // Surface tag in alpha permits a sharp player silhouette in the shutter pass.
   #ifdef LITE
     if(m>=7&&m<=10){
@@ -396,31 +428,35 @@ export class Motor extends T.Group{
       uniforms.surfaceTag={value:.04}
       uniforms.coatState={value:new T.Vector4(.85,.044,.044,.174)}
       uniforms.sillState={value:new T.Vector3(.018,.018,0)}
-      this.updateCabin=attachCabin(uniforms,data.id)
+      if(!data.isTruck)this.updateCabin=attachCabin(uniforms,data.id)
     }
     this.updateRolling=attachRolling(this)
     this.material=new T.ShaderMaterial({vertexShader,fragmentShader:lib+fragmentShader,uniforms,
-      side:T.DoubleSide,defines:data.lite?{LITE:1}:{}})
-    this.shell=new T.Mesh(data.body,this.material)
+      side:T.DoubleSide,defines:data.lite?{LITE:1}:data.isTruck?{TRUCK:1}:{}})
+    this.shell=data.isTruck?data.scene.clone():new T.Mesh(data.body,this.material)
     this.shell.name=data.label??lineup[data.id].name
     this.add(this.shell)
     this.rims=[]
-    for(const z of [data.rear,data.front]) for(const s of [-1,1]){
-      const r=z>0?data.radius:data.frontRadius
-      const obj=new T.Mesh(data.wheel,this.material)
-      obj.position.set(s*data.offset,r,z)
-      obj.userData.radius=r
-      obj.userData.rideOffset=0
-      obj.userData.hubShift=0
-      obj.scale.set(s,r/data.radius,s*r/data.radius)
-      if(data.lite)obj.rotation.order='YXZ'
-      else setupArm(obj)
-      this.rims.push(obj)
-      this.add(obj)
+    if(data.isTruck){
+      this.updateTruckLights=attachTruck(this)
+    }else{
+      for(const z of [data.rear,data.front]) for(const s of [-1,1]){
+        const r=z>0?data.radius:data.frontRadius
+        const obj=new T.Mesh(data.wheel,this.material)
+        obj.position.set(s*data.offset,r,z)
+        obj.userData.radius=r
+        obj.userData.rideOffset=0
+        obj.userData.hubShift=0
+        obj.scale.set(s,r/data.radius,s*r/data.radius)
+        if(data.lite)obj.rotation.order='YXZ'
+        else setupArm(obj)
+        this.rims.push(obj)
+        this.add(obj)
+      }
+      this.updateCalipers=attachCalipers(this)
+      this.updateAero=attachAero(this,sharedLayout)
+      this.updateFlex=attachFlex(this)
     }
-    this.updateCalipers=attachCalipers(this)
-    this.updateAero=attachAero(this,sharedLayout)
-    this.updateFlex=attachFlex(this)
   }
   setPaint(tint){this.params.paintRGB.value.copy(paint(tint));this.partnerTint=undefined}
   setDesign(order){
@@ -444,6 +480,7 @@ export class Motor extends T.Group{
     const coast=t.finished?Math.max(0,t.d-LENGTH):0
     const rear=t.rearWheel==null?t.travel/this.data.radius:t.rearWheel+coast/this.data.radius
     const front=t.frontWheel==null?t.travel/this.data.frontRadius:t.frontWheel+coast/this.data.frontRadius
+    this.updateTruckLights?.(t)
     this.pose(rear,t.steer||0,t.pitch||0,t.roll||0,t.heave||0,
       t.brakeLight??t.brake??0,lamps,t.reverseLight,front,t.visualRide??t.ride,shutter?t:null)
   }
@@ -451,17 +488,25 @@ export class Motor extends T.Group{
     this.updateRolling(ride,shutter)
     const turn=ride?Math.tan(steer):0
     const rack=turn*this.data.offset/(this.data.rear-this.data.front)
-    for(let i=0;i<4;i++){
-      const wheel=this.rims[i]
-      wheel.rotation.x=i>1?-frontRad:-rollRad
-      // Wheel models are ordered rear first. Each wheel follows the
-      // filtered road contact, independent of any permanently bent upright.
-      const hub=wheel.userData,contact=ride?.wheels[(i+2)%4]
-      hub.rideOffset=contact?.travel??0
-      wheel.position.y=hub.radius+hub.rideOffset+hub.hubShift
-      // The inner wheel runs on a tighter circle than the outer one.
-      if(i>1)wheel.rotation.y=ride?-Math.atan(turn/(1+(i===2?1:-1)*rack)):-steer
-      if(hub.arm)moveArm(wheel,pitch,roll,heave,contact)
+    if(this.data.isTruck){
+      poseTruck(this,ride,steer,frontRad,rollRad)
+      // The long, rigid cargo body moves less than the driver's sprung seat.
+      pitch=T.MathUtils.clamp(pitch*.26,-.016,.016)
+      roll=T.MathUtils.clamp(roll*.55,-.045,.045)
+      heave=T.MathUtils.clamp(heave,-.035,.035)
+    }else{
+      for(let i=0;i<4;i++){
+        const wheel=this.rims[i]
+        wheel.rotation.x=i>1?-frontRad:-rollRad
+        // Wheel models are ordered rear first. Each wheel follows the
+        // filtered road contact, independent of any permanently bent upright.
+        const hub=wheel.userData,contact=ride?.wheels[(i+2)%4]
+        hub.rideOffset=contact?.travel??0
+        wheel.position.y=hub.radius+hub.rideOffset+hub.hubShift
+        // The inner wheel runs on a tighter circle than the outer one.
+        if(i>1)wheel.rotation.y=ride?-Math.atan(turn/(1+(i===2?1:-1)*rack)):-steer
+        if(hub.arm)moveArm(wheel,pitch,roll,heave,contact)
+      }
     }
     this.updateCalipers?.()
     this.updateFlex?.(ride)

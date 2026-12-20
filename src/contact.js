@@ -1,4 +1,4 @@
-import {lineup} from './motor.js'
+import {lineup,trafficSpecs} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
 import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
@@ -20,8 +20,10 @@ function proxy(s,isPlayer){
   const id=isPlayer?s.carId:s.id
   const angle=heading(s.d)+s.yaw+(!isPlayer&&s.sign<0?PI:0)
   const c=cos(angle),r=sin(angle),u=isPlayer?s.vel:s.speed,v=s.sideVel
-  const mass=lineup[id].weight
-  return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*setup[id].inertia),
+  // AI traffic keeps compact car mass so our 16.5-ton semi-truck carries real inertia
+  const mass=isPlayer?lineup[id].weight:(trafficSpecs[id]?.weight??lineup[id].weight)
+  const inertia=isPlayer?setup[id].inertia:1.55
+  return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*inertia),
     vx:c*u-r*v,vy:r*u+c*v,omega:s.rot}
 }
 function move(a,x,y){

@@ -8,28 +8,28 @@
 // responses are continuous between firings, including during torque cuts.
 export function powerBank(rate){
   const models=[
-    {name:'6S',rpm:7850,scale:1.042,lag:10.4,turbo:.78,
-      spacing:[1,1,1,1,1,1],gain:[1.085,.925,.996,1.076,1.074,.943],
-      mountArm:[.825,.294,-.944,.916,.279,-1.094],height:.348,mix:.899,rock:.086,torque:.998,
-      teeth:[13,17,21,24,27,30,33],outlet:316,mount:121,
-      runner:[.098,-.127,.022,.118,-.094,-.057],
-      ducts:[1.773,3.319,5.288],modes:[115,192,307,512,758,1316,2350],
-      chamber:186,throat:712,flap:3380},
-    {name:'R',rpm:8850,scale:.707,lag:16.5,turbo:0,
-      spacing:[.75,1.25,.75,1.25,.75,1.25,.75,1.25,.75,1.25],
-      gain:[1.108,.887,1.092,.968,1.087,.854,1.036,1.131,.912,.925],
-      mountArm:[.874,.562,-.637,-.961,.186,.918,.371,-.527,-.876,.098],height:.427,mix:.667,rock:.678,torque:1.79,
-      teeth:[12,16,19,23,26,29,31],outlet:493,mount:159,
-      runner:[-.056,.032,.069,-.041,-.015,.057,-.083,.028,.017,-.022],
-      ducts:[1.458,2.347,4.608],modes:[143,244,385,586,841,1620,2740],
-      chamber:217,throat:1058,flap:4860},
-    {name:'82',rpm:7440,scale:.967,lag:4.71,turbo:1.17,
-      spacing:[.75,1.25,.75,1.25,.75,1.25],gain:[1.177,.884,.953,1.054,1.039,.783],
-      mountArm:[1.102,.362,-.973,.943,-.416,-1.191],height:.391,mix:.49,rock:1.04,torque:1.322,
-      teeth:[13,18,23,28,32],outlet:251,mount:106,
-      runner:[-.193,.294,.166,-.235,.065,.247],
-      ducts:[2.207,3.785,6.472],modes:[92,156,262,407,637,997,1880],
-      chamber:142,throat:557,flap:2810}
+    {name:'540',rpm:2400,scale:1.22,lag:3.4,turbo:1.85,
+      spacing:[1,1,1,1,1,1],gain:[1.12,.94,1.02,1.10,1.06,.96],
+      mountArm:[.92,.32,-1.04,.98,.30,-1.16],height:.95,mix:.82,rock:.28,torque:1.45,
+      teeth:[11,13,15,17,19,21,23,25,27,29,31,33],outlet:145,mount:72,
+      runner:[.14,-.18,.04,.16,-.12,-.08],
+      ducts:[3.2,5.6,9.1],modes:[52,92,148,238,390,680,1280],
+      chamber:96,throat:360,flap:1650},
+    {name:'730',rpm:2500,scale:1.18,lag:3.8,turbo:2.15,
+      spacing:[1,1,1,1,1,1,1,1],
+      gain:[1.14,.90,1.08,.96,1.12,.88,1.05,.98],
+      mountArm:[.95,.48,-.78,-1.02,.24,.88,.36,-.64],height:.98,mix:.74,rock:.52,torque:1.95,
+      teeth:[11,13,15,17,19,21,23,25,27,29,31,33],outlet:165,mount:68,
+      runner:[-.10,.08,.12,-.09,-.06,.11,-.12,.06],
+      ducts:[3.0,5.2,8.4],modes:[46,82,134,218,360,640,1220],
+      chamber:88,throat:410,flap:1750},
+    {name:'420',rpm:2300,scale:1.16,lag:2.8,turbo:1.65,
+      spacing:[.92,1.08,.92,1.08,.92,1.08],gain:[1.18,.88,.96,1.10,1.04,.84],
+      mountArm:[1.12,.38,-1.02,.96,-.42,-1.22],height:.92,mix:.58,rock:.78,torque:1.62,
+      teeth:[10,12,14,16,18,20,22,24,26,28,30,32],outlet:128,mount:62,
+      runner:[-.22,.28,.18,-.24,.09,.22],
+      ducts:[3.6,6.3,10.2],modes:[48,86,138,224,372,620,1140],
+      chamber:82,throat:310,flap:1480}
   ]
   function tune(y,energy){
     let dc=0
@@ -253,10 +253,12 @@ export class PowerUnit{
     const wallL=this.returnL,wallR=this.returnR
     const down=x[84],brake=x[85],gear=Math.round(x[82])
     const closing=x[83]*(1-down)
+    const jake=x[111]||0,retarder=x[112]||0
     const flowHz=2*Math.PI*m.throat*dt*(.74+.317*rpm/m.rpm+.229*torque)
-    const runner=2*Math.PI*dt*(id===2?785:id===0?1026:1477)*(.857+.178*torque+.061*rpm/m.rpm)
-    const rotorHz=2*Math.PI*dt*(869+2151*this.charge+106*this.flutter)
-    const gateLoss=id===2?4.13:7.03
+    const runner=2*Math.PI*dt*(id===2?420:id===0?520:640)*(.85+.18*torque+.06*rpm/m.rpm)
+    // Heavy commercial turbocharger whistle sweeps higher (1.35–4.1 kHz)
+    const rotorHz=2*Math.PI*dt*(1340+2750*this.charge+120*this.flutter)
+    const gateLoss=id===2?3.2:5.1
     const casing=this.caseHz
     const outlet=2*Math.PI*dt*m.outlet*(.896+.26*rpm/m.rpm+.093*torque)
     const distant=Math.min(1,Math.max(0,7.8125*(1-hear)-2.94*front-cab))
@@ -372,9 +374,21 @@ export class PowerUnit{
         // The bypass valve responds to a closed throttle. A full-pedal
         // upshift can reduce RPM without dumping the entire manifold.
         const release=this.gate*(1-.86*gas)*(.93+(id===2?.463:.176)*w[(this.flutter*4096)&4095])
-        turbine=m.turbo*((.038*this.charge+.147*release)*this.turbine+
-          .257*release*(this.jet-this.manifold*.63))
+        // Prominent heavy diesel turbo spool whistle under boost + blow-off on lift
+        const whistle=this.charge*(.045+.095*demand)*w[(phase*count*31*4096)&4095]
+        turbine=m.turbo*((.068*this.charge+.185*release)*this.turbine+
+          .24*release*(this.jet-this.manifold*.63)+whistle)
       }
+      // Heavy diesel Jake Brake (compression-release exhaust chatter)
+      let jakeBark=0
+      if(jake>.05){
+        const pulsePos=(phase*count)%1
+        const burst=pulsePos<.34?1-.55*pulsePos/.34:pulsePos<.52?.25:0
+        const chop=w[(phase*count*2*4096)&4095]
+        jakeBark=jake*(.38+.36*rev)*burst*(.65*this.gust+.55*this.rough+.35*chop)*1.65
+      }
+      // Hydrodynamic retarder turbine hum proportional to road speed & stage
+      const retHum=retarder*Math.min(1,speed*3.2)*.065*w[(this.mesh*2.1*4096)&4095]
       // A loaded helical gear has a weak, noisy tooth mesh. Reverse
       // whine is more exposed and rises with wheel speed.
       this.mesh+=dt*this.gearHz*(1+.009*stroke+.044*this.rough)
@@ -383,12 +397,12 @@ export class PowerUnit{
       this.gearBand+=meshHz*(a-this.gearBody-(.226-.118*reverse)*this.gearBand)
       const transmission=(.0119+.066*reverse)*Math.min(1,speed*4.8)*meshGain*(1-.87*cut)*
         (this.gearBand+(.143+.261*reverse)*w[(this.mesh*4096)&4095])
-      const center=body+inlet*intakeGain+turbine*(1+.17*front)+transmission*(1+.42*cab)
+      const center=body+inlet*intakeGain+turbine*(1+.24*front)+transmission*(1+.42*cab)+retHum
       const shellLoss=1-moving*(.257-.229*demand-.142*this.releaseLoad+.088*closed)
       const gain=(id===2?.934:.898)*live*hear*(1-.076*cab)*shellLoss
       const gust=.937+.791*this.cloud+.153*this.jet
-      const outL=this.exhaustL*gust+turbulence
-      const outR=this.exhaustR*gust+turbulence*.913
+      const outL=this.exhaustL*gust+turbulence+jakeBark
+      const outR=this.exhaustR*gust+turbulence*.913+jakeBark*.92
       // Ground reflection set by the tip height, then a short crossing
       // path around the engine cover. Onboard listeners hear more of the
       // intake through the rear shelf than of the exposed pipes.

@@ -62,19 +62,32 @@ export class HUD{
       </div>
       <div class="navigator"><canvas id="map" width="448" height="448" aria-label="Route ahead"></canvas></div>
       <div class="instruments">
-        `+dial()+`
-        <span id="gear">1</span>
+        `+dial(2400)+`
+        <span id="gear">1L</span>
         <span id="speed">0</span>
         <svg id="speedFace" viewBox="-78 -36 156 72" fill="none" stroke="currentColor" stroke-width="5.66" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"></svg>
         <span id="units">km/h</span>
+        <div id="airGauge" aria-label="Air brake pressure"><span id="airLabel">AIR</span><div class="airTrack"><i id="airFill"></i></div><b id="airPsi">115</b></div>
         <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
+      </div>
+      <div id="truckBar" role="toolbar" aria-label="Truck systems">
+        <button class="truckBtn sig" id="indSigL" data-do="signalLeft" title="Left turn signal (,)">◄</button>
+        <button class="truckBtn" id="indRange" data-do="range" title="High / Low range splitter (T)"><b>RNG</b><span>LOW</span></button>
+        <button class="truckBtn" id="indJake" data-do="jake" title="Engine Brake / Jake Brake (J)"><b>JAKE</b><span>OFF</span></button>
+        <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
+        <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
+        <button class="truckBtn" id="indBeam" data-do="highBeam" title="Headlight High-Beams (I)"><b>BEAM</b><span>LOW</span></button>
+        <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
+        <button class="truckBtn" id="indWip" data-do="wipers" title="Windshield Wipers (O)"><b>WIP</b><span>OFF</span></button>
+        <button class="truckBtn" id="indHorn" data-do="horn" title="Air Horn (hold G)"><b>HORN</b><span>G</span></button>
+        <button class="truckBtn sig" id="indSigR" data-do="signalRight" title="Right turn signal (.)">►</button>
       </div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
       `+touchLayout()
     this.chart=new Chart()
     this.drawMap=compass($('map'),this.chart)
-    this.redline=7850
+    this.redline=2400
     this.showTime=0;this.nextMap=0
     this.announce=''
     this.isTouch=matchMedia('(pointer:coarse)')
@@ -92,8 +105,8 @@ export class HUD{
     this.imperial=p.imperial
     this.compact=p.layout===1
     this.root.classList.toggle('compact',this.compact)
-    this.root.querySelector('.instruments').hidden=p.camera===4
     this.dialVisible=p.camera!==4
+    this.root.querySelector('.instruments').hidden=!this.dialVisible
     this.nextMap=0
   }
   peer(value){
@@ -128,10 +141,8 @@ export class HUD{
     this.root.classList.toggle('rolling',s.started)
     this.expire(now)
     if(now>=this.nextMap){
-      // The Corsa and Falco show the route on their passenger-side
-      // display. Keep the HUD map on the classic car and on narrow views
-      // where the in-dash display is outside the camera's field of view.
-      const onDash=!this.dialVisible&&s.carId!==2&&this.wideCabin.matches
+      // Retain the HUD map when the centre screen is outside a narrow view.
+      const onDash=!this.dialVisible&&this.wideCabin.matches
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
@@ -160,11 +171,12 @@ export class HUD{
       this.root.querySelector('.rpm').outerHTML=dial(s.maxRPM)
     }
     if(this.dialVisible){
-      const rpm=clamp(s.rpm/(1000*Math.ceil(s.maxRPM/1000)),0,1)
+      const maxVal=s.maxRPM<=3500?Math.ceil(s.maxRPM/500)*500:Math.ceil(s.maxRPM/1000)*1000
+      const rpm=clamp(s.rpm/maxVal,0,1)
       if(!this.compact){
         attribute($('needle'),'transform','rotate('+(startAngle+sweep*rpm).toFixed(3)+' 132 132)')
         attribute($('rpmPath'),'stroke-dasharray',(rpm*100).toFixed(4)+' 100')
-        attribute($('rpmPath'),'stroke',s.rpm>.89*s.maxRPM?'#ff634a':'#fff')
+        attribute($('rpmPath'),'stroke',s.rpm>.88*s.maxRPM?'#ff634a':(s.rpm>=1000&&s.rpm<=1700?'#4de088':'#fff'))
       }
       const n=Math.round(v)
       if(n!==this.lastSpeed){
@@ -173,13 +185,43 @@ export class HUD{
         $('speedFace').innerHTML=outlinedSpeed(n)
       }
       const manual=s.manual&&!s.autopilot&&s.gear>0
-      text($('gear'),s.gear<0?'R':manual?'M'+s.gear:String(s.gear))
+      const gLabel=s.gear<0?'R':(((s.gear-1)%6)+1)+(s.range||s.gear>=7?'H':'L')
+      text($('gear'),(s.gear<0?'':(manual?'M':'A'))+gLabel)
       $('gear').classList.toggle('sequential',manual)
-      $('gear').classList.toggle('shiftReady',manual&&s.rpm>s.maxRPM*.92)
+      $('gear').classList.toggle('shiftReady',s.rpm>s.maxRPM*.90)
       text($('driveMode'),s.autopilot?'Cruise':s.assist)
       $('tcs').classList.toggle('active',s.tcs>.14)
       $('abs').classList.toggle('active',s.abs>.14)
+      // Air brake reservoir pressure readout
+      const psi=Math.round(s.airPressure??115)
+      const psiFrac=clamp(psi/120,0,1)
+      text($('airPsi'),psi<65?'LOW '+psi:String(psi))
+      $('airFill').style.transform='scaleX('+psiFrac.toFixed(3)+')'
+      $('airGauge').classList.toggle('warn',psi<80&&psi>=65)
+      $('airGauge').classList.toggle('crit',psi<65)
     }
+    // Interactive Truck Dashboard Indicators
+    const hiRange=!!(s.range||s.gear>=7)
+    $('indSigL').classList.toggle('lit-sig',!!s.signalLeftFlash)
+    $('indSigR').classList.toggle('lit-sig',!!s.signalRightFlash)
+    $('indRange').classList.toggle('lit-amber',hiRange)
+    text($('indRange').lastElementChild,hiRange?'HIGH':'LOW')
+    $('indJake').classList.toggle('lit-amber',!!s.jakeBrake)
+    $('indJake').classList.toggle('lit-active',!!s.jakeActive)
+    text($('indJake').lastElementChild,s.jakeActive?'ACT':s.jakeBrake?'ON':'OFF')
+    const ret=s.retarder||0
+    $('indRet').classList.toggle('lit-amber',ret>0)
+    text($('indRet').lastElementChild,ret?String(ret)+'/3':'OFF')
+    $('indDiff').classList.toggle('lit-amber',!!s.diffLock)
+    text($('indDiff').lastElementChild,s.diffLock?'LCK':'OFF')
+    $('indBeam').classList.toggle('lit-blue',!!s.highBeam)
+    text($('indBeam').lastElementChild,s.highBeam?'HIGH':'LOW')
+    $('indHaz').classList.toggle('lit-red',!!(s.hazards&&s.signalFlash))
+    $('indHaz').classList.toggle('armed-red',!!s.hazards)
+    const wm=s.wiperMode||0
+    $('indWip').classList.toggle('lit-cyan',wm>0)
+    text($('indWip').lastElementChild,['OFF','INT','LOW','HI'][wm])
+    $('indHorn').classList.toggle('lit-amber',!!s.horn)
     const fade=Math.max(s.ride?.frontFade??0,s.ride?.rearFade??0)
     this.hot=fade>(this.hot?.054:.124)
     const tyre=tyreMessage(s)

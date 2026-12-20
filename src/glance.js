@@ -34,8 +34,8 @@ export class Glance{
     const wide=index===1
     const rel=clamp(1.57/cam.aspect,1,2.4)-1
     const lead=heading(d+12+speed*8)-a
-    const z=(wide?7.8:5.39)+rel*1.13+speed*.28
-    const y=(wide?3.34:2.067)+rel*.52
+    const z=(wide?14.2:10.4)+rel*1.13+speed*.28
+    const y=(wide?5.2:4.2)+rel*.52
     const rot=(s.camYaw??s.yaw??0)*.42
     const angle=this.angle+rot
     const cross=sin(angle),along=cos(angle)

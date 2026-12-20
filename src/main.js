@@ -185,6 +185,7 @@ export class Strada {
     this.game.trails.reset()
     this.game.leaves.reset()
     this.game.cockpit.repair?.()
+    this.game.truckCockpit?.reset?.()
     this.game.force=true
     this.hud.nextMap=0
     this.audio.bird=3
@@ -314,7 +315,51 @@ export class Strada {
       this.hud.nextMap=0
     }
     if(name==='recover')s.recover()
-    if(name==='upshift'||name==='downshift')s.paddle(name==='upshift'?1:-1)
+    if(name==='upshift'||name==='downshift'){
+      const wasAuto=!s.manual
+      if(s.paddle(name==='upshift'?1:-1)&&wasAuto){
+        p.gearbox=1
+        this.hud.toast('Manual 12-speed engaged',1.6)
+      }
+    }
+    if(name==='range'){
+      const hi=s.toggleRange()
+      if(hi!==false)this.hud.toast(hi?'Range splitter · HIGH (7–12)':'Range splitter · LOW (1–6)',1.5)
+    }
+    if(name==='jake'){
+      const on=s.toggleJake()
+      this.hud.toast(on?'Engine Brake (Jake) · ON':'Engine Brake (Jake) · OFF',1.4)
+    }
+    if(name==='retarder'){
+      const stage=s.cycleRetarder(1)
+      this.hud.toast(stage?'Retarder · Stage '+stage+' / 3':'Retarder · OFF',1.4)
+    }
+    if(name==='diffLock'){
+      const on=s.toggleDiffLock()
+      this.hud.toast(on?'Differential Lock · LOCKED':'Differential Lock · OPEN',1.5)
+    }
+    if(name==='highBeam'){
+      const on=s.toggleHighBeam()
+      this.hud.toast(on?'High-Beams · ON':'High-Beams · OFF',1.3)
+    }
+    if(name==='signalLeft')s.toggleSignal(-1)
+    if(name==='signalRight')s.toggleSignal(1)
+    if(name==='hazards'){
+      const on=s.toggleHazards()
+      this.hud.toast(on?'Hazard Lights · ON':'Hazard Lights · OFF',1.3)
+    }
+    if(name==='wipers'){
+      const mode=s.cycleWipers()
+      this.hud.toast('Wipers · '+['OFF','INT','LOW','HIGH'][mode],1.3)
+    }
+    if(name==='horn'){
+      this.hornTimerActive=true
+      s.setHorn(true)
+      clearTimeout(this.hornTimer)
+      this.hornTimer=setTimeout(()=>{this.hornTimerActive=false;s.setHorn(false);this.invalidate()},520)
+    }
+    if(name==='hornOn')s.setHorn(true)
+    if(name==='hornOff')s.setHorn(false)
     if(name==='pilot'){
       if(s.competing)this.hud.toast('Cruise is off during races')
       else if(s.racing)this.hud.toast('Cruise is off during time trials')
@@ -352,10 +397,16 @@ export class Strada {
       g.trails.reset()
       g.leaves.reset()
       g.cockpit.repair?.()
+      g.truckCockpit?.reset?.()
       g.force=true
       hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
     }
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
+    if(type==='rangeShift')this.audio.cue('rangeShift',data)
+    if(type==='airRelease')this.audio.cue('airRelease',data)
+    if(type==='signalClick')this.audio.cue('signalClick',data)
+    if(type==='switchClick')this.audio.cue('switchClick',data)
+    if(type==='horn')this.audio.cue('horn',data)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
     if(type==='finish'){
@@ -401,9 +452,14 @@ export class Strada {
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
     const input=this.input.read()
+    if(!this.menu.page){
+      if(input.horn&&!s.horn)s.setHorn(true)
+      else if(!input.horn&&s.horn&&!this.hornTimerActive)s.setHorn(false)
+    }else if(s.horn)s.setHorn(false)
     if(s.pair)this.duo.tickGate()
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
+      !s.wiperMode&&!s.wiperPhase&&!s.signalLeft&&!s.signalRight&&!s.hazards&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
     const still=!!this.menu.page||parked||this.duo.locked
     if(this.still!==still){

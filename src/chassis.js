@@ -1,25 +1,28 @@
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
-import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
+import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH,TAU} from './route.js'
+import {TRUCK} from './truck-spec.js'
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
 export const damp=(a,b,g,t)=>mix(a,b,1-exp(-g*t))
 const GRAVITY=9.81
+// Heavy commercial semi-truck physics configurations (6x4 tractor).
 // Distances in metres, inertia per kg in m², redline speeds by gear in km/h.
-// front and drive give the front axle's share of static weight and torque.
-// aero adds vertical load in g per (m/s)², delivery is throttle lag in s.
-// spring scales the body resonance, preserving the damping ratio.
+// 12 forward gears arranged as Low Range (1–6) and High Range (7–12).
 export const setup=[
-  {wb:2.54,radius:.352,front:.421,height:.465,inertia:1.55,drive:.34,
-    nose:2.24,tail:2.274,redline:7850,gears:[72,113,159,204,248,283,318],
-    corner:11.2,aero:.000143,delivery:.104,spring:1,brakes:.604,lock:.487,boost:.994},
-  {wb:2.77,radius:.364,front:.438,height:.412,inertia:1.624,drive:0,
-    nose:2.305,tail:2.36,redline:8850,gears:[89,132,180,228,273,313,349],
-    corner:12.4,aero:.000196,delivery:.068,spring:1.115,brakes:.615,lock:.441,boost:.969},
-  {wb:2.49,radius:.334,front:.484,height:.528,inertia:1.47,drive:0,
-    nose:2.215,tail:2.208,redline:7440,gears:[82,133,191,243,292],
-    corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
+  {wb:4.48,radius:TRUCK.radius,front:.47,height:1.38,inertia:9.8,drive:0,
+    nose:3.18,tail:3.96,redline:2400,idle:620,
+    gears:[11,15,20,26,34,43,54,67,82,98,116,136],
+    corner:5.8,aero:.000045,delivery:.28,spring:.46,brakes:.46,lock:.64,boost:1.05,maxAir:120},
+  {wb:4.85,radius:TRUCK.radius,front:.46,height:1.45,inertia:11.2,drive:0,
+    nose:3.32,tail:4.14,redline:2500,idle:600,
+    gears:[12,16,22,29,37,47,59,73,89,107,126,146],
+    corner:6.1,aero:.000048,delivery:.25,spring:.49,brakes:.47,lock:.62,boost:1.12,maxAir:120},
+  {wb:4.28,radius:TRUCK.radius,front:.48,height:1.32,inertia:8.9,drive:0,
+    nose:3.04,tail:3.82,redline:2300,idle:650,
+    gears:[10,14,18,24,31,39,49,61,75,90,108,126],
+    corner:5.4,aero:.000042,delivery:.34,spring:.42,brakes:.45,lock:.66,boost:.96,maxAir:120}
 ]
 
 export function setRatio(s,snap){
@@ -28,36 +31,39 @@ export function setRatio(s,snap){
   const speed=s.kmh
   let next=s.vel<-.08||s.reverseHold>.39?-1:clamp(s.gear,1,gears.length)
   if(!snap&&s.manual&&!s.autopilot&&next>0){
-    // The automatic clutch selects first again at a complete stop.
-    // Buffer a single paddle pull through the previous torque cut. Check
-    // the speed at engagement, as a locked wheel may already have recovered.
-    if(speed<3.7&&s.throttle<.03&&s.brake>.09)next=1
+    // Select 1st gear in current range at a stop (1L or 1H)
+    if(speed<3.2&&s.throttle<.03&&s.brake>.09)next=s.range?7:1
     if(s.request&&s.shift<=0){
-      const selected=next+s.request
-      if(selected>=1&&selected<=gears.length){
+      const selected=clamp(next+s.request,1,gears.length)
+      if(selected!==next){
         const fraction=speed/gears[selected-1]
-        if(s.request<0&&fraction>.985)s.event('shiftLimit')
-        else if(s.request<0||fraction>.13)next=selected
+        if(s.request<0&&fraction>.995)s.event('shiftLimit')
+        else if(s.request<0||fraction>.10||next<=2)next=selected
       }
       s.request=0
     }
   }else{
     s.request=0
-    const point=.819+.15*s.throttle
-    while(next>0&&next<gears.length&&speed>gears[next-1]*point)next++
-    while(next>1&&speed<gears[next-2]*(.585+.172*s.throttle))next--
+    // Diesel automated-manual shifts early to stay inside peak torque band
+    const upPoint=.72+.22*s.throttle
+    const downPoint=.44+.16*s.throttle
+    while(next>0&&next<gears.length&&speed>gears[next-1]*upPoint)next++
+    while(next>1&&speed<gears[next-2]*downPoint)next--
   }
   if(next!==s.gear&&(snap||next===-1||s.gear===-1||s.shift<=0)){
-    if(!snap&&speed>12&&next>0){
-      const length=next>s.gear?[.151,.092,.243][s.carId]:.126
+    if(!snap&&speed>3&&next>0){
+      const rangeCross=(s.gear<=6&&next>=7)||(s.gear>=7&&next<=6)
+      const length=rangeCross?.42:[.28,.24,.34][s.carId]
       s.shiftFrom=s.gear
       s.shift=s.shiftLength=length
       s.downshift=next<s.gear
       s.event('shift',next-s.gear)
+      if(rangeCross)s.event('rangeShift',next>=7?1:0)
     }
     s.gear=next
+    if(next>0)s.range=next>=7?1:0
   }
-  return speed/(s.gear===-1?48:gears[s.gear-1])*cfg.redline
+  return speed/(s.gear===-1?24:gears[s.gear-1])*cfg.redline
 }
 
 // Longitudinal requests are accelerations before the combined-slip constraint.
@@ -72,39 +78,83 @@ function powertrain(s,cfg,dt){
   const coupled=s.setRatio(s.wrecked)
   const back=s.gear<0
   const rev=cfg.redline
+  const idleBase=cfg.idle||620
   const throttle=back?(s.reverseHold>.39?s.brake:0):s.throttle
-  const brake=s.wrecked ? .845:back?(s.reverseHold<.39?max(.22,s.throttle):0):s.brake
-  s.brakeLight=s.wrecked?1:back?(s.throttle>.18?s.throttle:0):s.brake
+  const airFactor=clamp((s.airPressure??115)/65,.42,1)
+  const brakeReq=s.wrecked?.85:back?(s.reverseHold<.39?max(.22,s.throttle):0):s.brake
+  const brake=brakeReq*airFactor
+  s.brakeLight=s.wrecked?1:back?(s.throttle>.18?s.throttle:0):(s.brake>0.05||s.retarder>0||s.jakeActive?1:0)
   s.reverseLight=back&&!s.wrecked?1:0
-  const idle=917+sin(8.7*s.time)*27+sin(14.5*s.time)*14+
-    s.engineDamage*(sin(31.3*s.time)*65+sin(11.9*s.time)*42)
-  const clutch=max(idle,idle+throttle*(2230+hand*2290)-speed*119)
-  const revFlare=s.tcs*210+hand*throttle*1248
+
+  // Air brake compressor & reservoir dynamics (0–120 PSI)
+  const prevBrake=s.prevBrake||0
+  if(s.airPressure==null)s.airPressure=115
+  // Compressor charges air proportional to diesel RPM
+  const chargeRate=(2.8+4.6*clamp(s.rpm/rev,0,1))*dt
+  // Applying brakes consumes air; parking brake release consumes a puff too
+  const applyDraw=max(0,brakeReq-prevBrake)*16.5
+  const holdDraw=brakeReq>.05?brakeReq*2.1*dt:0
+  s.airPressure=clamp(s.airPressure+chargeRate-applyDraw-holdDraw,0,cfg.maxAir||120)
+  // Trigger pneumatic release hiss when releasing air brake pedal or handbrake
+  if(brakeReq>.18)s.airArmed=max(s.airArmed||0,brakeReq)
+  else if(s.airArmed&&brakeReq<.06){
+    s.event('airRelease',{strength:clamp(s.airArmed,.25,1),pressure:s.airPressure/120})
+    s.airArmed=0
+  }
+  if(hand>.45)s.handArmed=max(s.handArmed||0,hand)
+  else if(s.handArmed&&hand<.12){
+    s.event('airRelease',{strength:clamp(s.handArmed,.35,1),pressure:s.airPressure/120})
+    s.handArmed=0
+  }
+  s.prevBrake=brakeReq
+  s.prevHand=hand
+
+  const idle=idleBase+sin(7.1*s.time)*16+sin(11.3*s.time)*9+
+    s.engineDamage*(sin(21.3*s.time)*42+sin(9.9*s.time)*28)
+  const clutch=max(idle,idle+throttle*(740+hand*680)-speed*38)
+  const revFlare=s.tcs*90+hand*throttle*380
   const paddle=s.manual&&!s.autopilot&&!s.wrecked&&!back
   const match=paddle&&s.downshift&&s.shift>0?sin(Math.PI*s.shift/s.shiftLength):0
-  const rpm=s.wrecked?idle:clamp(max(clutch,coupled+revFlare+match*267),810,rev)
-  s.rpm=damp(s.rpm,rpm,s.shift>0?24:14,dt)
+  const rpm=s.wrecked?idle:clamp(max(clutch,coupled+revFlare+match*160),idleBase*.9,rev)
+  s.rpm=damp(s.rpm,rpm,s.shift>0?12:8,dt)
   const load=s.rpm/rev
-  const opening=paddle?max(throttle*(1-smooth(.968,1.,max(load,coupled/rev))),match*.15)
-    :throttle*(1-smooth(.952,1.008,load))
-  const boostLag=opening>s.driveLoad?1/cfg.delivery:20
+  const opening=paddle?max(throttle*(1-smooth(.95,1.,max(load,coupled/rev))),match*.12)
+    :throttle*(1-smooth(.94,1.005,load))
+  const boostLag=opening>s.driveLoad?1/cfg.delivery:8.5
   s.driveLoad=damp(s.driveLoad,opening,boostLag,dt)
-  const shiftCut=s.shift>0?smooth(1,.77,s.shift/s.shiftLength)*smooth(.03,.59,s.shift/s.shiftLength):0
-  const torque=(.735+.465*sin(clamp((load+.13)*2.522,0,Math.PI)))*cfg.boost
+  const shiftCut=s.shift>0?smooth(1,.72,s.shift/s.shiftLength)*smooth(.04,.55,s.shift/s.shiftLength):0
+
+  // Heavy commercial turbo-diesel uphill torque curve: massive low-end lugging
+  // torque between 40%–72% RPM, tapering cleanly near the governor.
+  const lowEnd=smooth(.18,.44,load)
+  const peakBand=1-.28*smooth(.74,1.02,load)
+  const torque=(.62+.58*lowEnd)*peakBand*cfg.boost
   const hp=s.car.power
-  const power=hp*745.7*.893/s.car.weight
+  // Higher drivetrain torque multiplier in low gears for steep Passo Sera climbs
+  const power=hp*745.7*.90/s.car.weight
   const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6
-  const demand=back?-s.driveLoad*5.31*smooth(11.9,10.43,speed):
-    s.driveLoad*power*torque/coupledSpeed*(1-.83*shiftCut)*smooth(s.car.speed+2,s.car.speed-5,s.kmh)
-  const drag=power/(s.car.speed/3.6)**3*speed*speed*.89+s.ride.wingDragN/s.car.weight
-  const rolling=.129+.005*speed+s.ride.drag
-  // A loaded steel rail or rubbed sidewall consumes power while contact
-  // lasts. Distorted panels continue to add drag until the car is repaired.
-  const scrub=s.scrape*(.34+.076*speed+(.00083+.00126*s.grinding)*speed*speed)
-  const bent=s.bodyWear*(.271+.000546*speed*speed)
-  const resist=drag+rolling+scrub+bent+(1-throttle)*(.373+.692*load)+hand*.29
-  const force=s.wrecked?0:demand*(1-.839*brake)*(1-.454*s.engineDamage)
-  const overrun=paddle?(1-throttle)*.511*load*load+smooth(1,1.049,coupled/rev)*1.71:0
+  const lowGearBoost=s.gear>0&&s.gear<=6?1.18:1.0
+  const demand=back?-s.driveLoad*2.45*smooth(7.2,5.8,speed):
+    s.driveLoad*power*torque*lowGearBoost/max(2.6,coupledSpeed)*(1-.88*shiftCut)*smooth(s.car.speed+2,s.car.speed-6,s.kmh)
+
+  // Aero + rolling resistance tuned for heavy commercial tractor
+  const drag=.00058*speed*speed+s.ride.wingDragN/s.car.weight
+  const rolling=.082+.0032*speed+s.ride.drag
+  const scrub=s.scrape*(.18+.04*speed+(.0004+.0007*s.grinding)*speed*speed)
+  const bent=s.bodyWear*(.12+.0003*speed*speed)
+
+  // Engine Brake (Jake Brake): compression-release exhaust braking when off throttle
+  const jakeOn=!!(s.jakeBrake&&!s.wrecked&&!back&&throttle<.06&&speed>2.2&&s.rpm>820)
+  s.jakeActive=jakeOn
+  const jakeForce=jakeOn?(1.45+2.65*clamp(load,.2,1)**1.5):0
+
+  // Multi-stage Retarder (0–3): smooth hydrodynamic driveline braking
+  const retStage=s.wrecked?0:clamp(s.retarder||0,0,3)
+  const retarderForce=retStage>0&&speed>.8?(retStage*.92*smooth(1,14,speed)):0
+
+  const resist=drag+rolling+scrub+bent+(1-throttle)*(.22+.36*load)+hand*.42+jakeForce+retarderForce
+  const force=s.wrecked?0:demand*(1-.86*brake)*(1-.45*s.engineDamage)
+  const overrun=paddle?(1-throttle)*.28*load*load+smooth(1,1.05,coupled/rev)*1.1:0
   return [force,brake,resist+overrun]
 }
 
@@ -127,15 +177,15 @@ function tire(w,request,flex,slide,capacity,priority,modulation,lock){
 // pressure and drive torque to the planted wheel, retaining the inside
 // wheel's own braking and combined slip limits. The contact split excludes
 // ordinary cornering weight transfer, which the yaw model already sees.
-function axle(l,r,request,alpha,capacity,corner,priority,modulation,lock,braking){
+function axle(l,r,request,alpha,capacity,corner,priority,modulation,lock,braking,diffLock=false){
   const left=l.load*l.grip,right=r.load*r.grip
   const use=smooth(.41,.881,abs(request)/(capacity*(left+right)))
-  let share=mix(.5,left/(left+right),use)
+  let share=diffLock?.5:mix(.5,left/(left+right),use)
   if(braking&&(l.fade||r.fade)){
     const a=share*(1-l.fade),b=(1-share)*(1-r.fade)
     share=a/(a+b)
   }
-  const flex=corner*alpha,slide=1-.137*smooth(.156,.61,abs(alpha))
+  const flex=corner*alpha,slide=1-.185*smooth(.125,.52,abs(alpha))
   tire(l,request*share,flex,slide,capacity,priority,modulation,lock)
   tire(r,request*(1-share),flex,slide,capacity,priority,modulation,lock)
   const x=l.fx+r.fx,y=l.fy+r.fy
@@ -148,7 +198,12 @@ function axle(l,r,request,alpha,capacity,corner,priority,modulation,lock,braking
 export function resetChassis(s){
   Object.assign(s,{
     vel:0,sideVel:0,lat:0,yaw:0,rot:0,steer:0,slide:0,angle:0,wheel:0,
-    gear:1,rpm:934,shift:0,shiftLength:0,request:0,downshift:false,driveLoad:0,throttle:0,brake:0,hand:0,reverseHold:0,
+    gear:1,range:0,rpm:630,shift:0,shiftLength:0,request:0,downshift:false,driveLoad:0,throttle:0,brake:0,hand:0,reverseHold:0,
+    prevBrake:0,prevHand:0,airArmed:0,handArmed:0,airPressure:115,
+    jakeBrake:s.jakeBrake??false,jakeActive:false,retarder:s.retarder??0,diffLock:s.diffLock??false,
+    highBeam:s.highBeam??false,signalLeft:false,signalRight:false,hazards:false,
+    signalFlash:false,signalLeftFlash:false,signalRightFlash:false,signalTimer:0,
+    wiperMode:s.wiperMode??0,wiperPhase:0,wiperSweep:0,horn:false,
     brakeLight:0,reverseLight:0,frontWheel:0,rearWheel:0,
     pitch:0,roll:0,heave:0,shake:0,slip:0,camYaw:0,camRoll:0,lamps:0,
     ax:0,ay:0,normalG:1,abs:0,tcs:0,pitchRate:0,rollRate:0,heaveRate:0,
@@ -170,10 +225,11 @@ export function stepChassis(s,input,dt){
   const turn=s.wrecked?0:clamp(+input.turn||0,-1,1)
   const gas=s.wrecked?0:clamp(+input.throttle||0,0,1)
   const stop=s.wrecked ? .83:clamp(+input.brake||0,0,1)
-  s.throttle=damp(s.throttle,gas,gas>s.throttle?19:31,dt)
-  s.hand=damp(s.hand,hand,hand>s.hand?13:8,dt)
-  s.brake=damp(s.brake,stop,26,dt)
-  s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
+  // Heavy truck steering is slightly slower/heavier; air brake pedals modulate smoothly
+  s.throttle=damp(s.throttle,gas,gas>s.throttle?10:18,dt)
+  s.hand=damp(s.hand,hand,hand>s.hand?8:5,dt)
+  s.brake=damp(s.brake,stop,14,dt)
+  s.angle=damp(s.angle,turn,auto?12:turn===0?8.5:turn*s.angle<0?7.2:4.8,dt)
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
   const incline=bank(s.d)-.00234*s.l
@@ -184,18 +240,19 @@ export function stepChassis(s,input,dt){
   const vertical=clamp(1+speed*speed*pitchGrade/GRAVITY,.69,1.251)
   s.normalG=damp(s.normalG,vertical,8,dt)
   s.lamps=tunnelShade(s.d)
+  // Differential lock recovers traction loss in wet/rain conditions
+  const diffBonus=s.diffLock?1.16:1.0
   const wet=s.wetness*(1-.54*s.lamps)
-  const coefficient=car.grip*(1.274-.221*wet)*(pilot?1.065:1)
+  const coefficient=car.grip*(1.08-.24*wet*(s.diffLock?.55:1))*(pilot?1.05:1)*diffBonus
   stepAero(s,dt)
   const wingDown=s.ride.wingDownN/car.weight
   const g=GRAVITY*(s.normalG+cfg.aero*speed*speed)+wingDown
-  // The moving blade is 0.67 m behind the rear axle, about 1.07 m high.
-  // Its additional force changes the balance as well as total tyre load.
+  // High CG produces significant longitudinal load transfer under braking & throttle
   const aft=wingDown*(cfg.front+.67/cfg.wb)
   const dragMoment=s.ride.wingDragN/car.weight*1.07
-  const transfer=clamp((s.ax*cfg.height+dragMoment)/(cfg.wb*g),-.255,.243)
-  const weightF=clamp(cfg.front-aft/g-transfer,.241,.782)
-  const lateralTransfer=clamp(abs(s.ay)/GRAVITY*.035,0,.063)
+  const transfer=clamp((s.ax*cfg.height+dragMoment)/(cfg.wb*g),-.34,.32)
+  const weightF=clamp(cfg.front-aft/g-transfer,.20,.78)
+  const lateralTransfer=clamp(abs(s.ay)/GRAVITY*.068,0,.14)
   const ride=sampleRide(s,cfg,dt,speed,cy,sy,weightF,g)
   const [drive,brake,resistance]=powertrain(s,cfg,dt)
   const capacity=coefficient*g*(1-lateralTransfer)
@@ -235,11 +292,12 @@ export function stepChassis(s,input,dt){
   // A tyre sliding broadside with almost no forward motion uses its
   // friction to arrest lateral slip even with the brakes fully applied.
   const rolling=abs(v)>.31?min(1,speed/(.64*abs(v))):1
-  const brakeDemand=brake*16.42*rolling
-  const fBias=mix(cfg.brakes,weightF,.536)
+  // Heavy commercial air brakes generate ~8.4 m/s² peak deceleration
+  const brakeDemand=brake*8.85*rolling
+  const fBias=mix(cfg.brakes,weightF,.42)
   const stopF=brakeDemand*fBias*(1-ride.frontFade)
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
-  const stopR=serviceR+s.hand*11*rolling
+  const stopR=serviceR+s.hand*7.5*rolling
   const driveF=drive*cfg.drive,driveR=drive*(1-cfg.drive)
   const priority=brake>.052 ? .78:pilot ? .93:.79
   const rearPriority=brake>.052 ? .968:priority
@@ -248,14 +306,16 @@ export function stepChassis(s,input,dt){
   const modulation=1-brake*(.058+.074*wet)
   const [fl,fr,rl,rr]=ride.wheels
   const [fx0,fy0,lossF,splitF,shareF,frontUse]=axle(fl,fr,driveF-dir*stopF,frontSlip,
-    capacity,cfg.corner,priority,modulation,0,stopF>abs(driveF))
+    capacity,cfg.corner,priority,modulation,0,stopF>abs(driveF),false)
   const [fx1,fy1,lossR,splitR,shareR,rearUse]=axle(rl,rr,driveR-dir*stopR,rearSlip,
-    capacity,cfg.corner*1.082,rearPriority*(1-s.hand),modulation,s.hand,serviceR>abs(driveR))
+    capacity,cfg.corner*1.12,rearPriority*(1-s.hand),modulation,s.hand,serviceR>abs(driveR),!!s.diffLock)
   const fx=fx0*cd-fy0*sd,fy=fy0*cd+fx0*sd
   const ax=fx+fx1, ay=fy+fy1
   const groundX=-GRAVITY*(slope*cy+incline*sy)*smooth(0,1.6,speed)
   const groundY=GRAVITY*(slope*sy-incline*cy)*smooth(.37,3.5,speed)
-  const longitudinal=ax+groundX-dir*resistance
+  // Slight turning drag when differential lock is engaged on tight turns
+  const diffDrag=s.diffLock?abs(s.steer)*0.48*smooth(1,12,speed):0
+  const longitudinal=ax+groundX-dir*(resistance+diffDrag)
   const lateral=ay+groundY
   // A wetter or softer right shoulder tugs the car to the right while
   // coasting. Under hard braking the higher-grip side can pull it back.
@@ -323,10 +383,15 @@ export function stepChassis(s,input,dt){
   const wheelForward=s.vel*cd+(s.sideVel+a*s.rot)*sd
   stepBrakes(s,dt,brakeF,brakeR,dir*.5*(fwdFront+wheelForward),
              dir*.5*(u+s.vel),dir*.5*(r+s.rot),cd,frontUse,rearUse,shareF,shareR)
-  const frontSpeed=wheelForward/(cfg.radius-.012)*(1-.073*s.abs+cfg.drive*s.tcs*.08)
+  const frontSpeed=wheelForward/cfg.radius*(1-.073*s.abs+cfg.drive*s.tcs*.08)
   const rearSpeed=s.vel/cfg.radius*(1-.075*s.abs+.081*s.tcs)*(1-s.hand)
-  s.frontWheel=(s.frontWheel+frontSpeed*dt)%(Math.PI*2)
-  s.rearWheel=(s.rearWheel+rearSpeed*dt)%(Math.PI*2)
+  s.frontWheel=(s.frontWheel+frontSpeed*dt)%TAU
+  s.rearWheel=(s.rearWheel+rearSpeed*dt)%TAU
+  // Outside tyres travel farther on a turn. Trailer hubs keep freewheeling
+  // even when a locked drive axle stops, and reverse with signed road speed.
+  for(const w of ride.trailerWheels){
+    w.spin=(w.spin+(s.vel-s.rot*w.x)*dt/cfg.radius)%TAU
+  }
   s.wheel=s.rearWheel
   const boost=max(lossF,lossR)
   s.abs=damp(s.abs,brake>.28&&speed>3?clamp(boost*2.6,0,1):0,23,dt)
@@ -359,17 +424,17 @@ export function suspension(s,dt){
   const cfg=setup[s.carId]
   const ride=s.ride,rate=cfg.spring
   const wingG=ride.wingDownN/(s.car.weight*GRAVITY)
-  const pitch=clamp(s.ax*(cfg.height*.00621)+ride.pitch+.015*wingG,-.048,.033)
-  const roll=clamp(s.ay*(cfg.height*.00581)+ride.roll,-.072,.072)
-  // The downforce already in the grip model compresses the suspension
-  // gradually. The stiffer track car supports more load per mm of travel.
-  const sink=min(.014,.013*(cfg.aero*s.vel*s.vel+wingG)/(rate*rate))
-  const heave=clamp((1-s.normalG)*.067+ride.heave-sink,-.032,.024)
-  spring(s,'pitch','pitchRate',pitch,338,13,rate,dt,-.075,.075)
-  spring(s,'roll','rollRate',roll,302,12,rate,dt,-.126,.126)
-  spring(s,'heave','heaveRate',heave,248,9.5,rate,dt,-.046,.044)
-  s.camYaw=damp(s.camYaw,clamp(s.yaw-.39*s.slide,-.623,.623),7.52,dt)
-  s.camRoll=damp(s.camRoll,clamp(s.ay*.00107,-.032,.032),5.41,dt)
+  // Soft, tall semi-truck air-ride suspension: visible body roll in mountain
+  // corners and noticeable nose dive under heavy air braking.
+  const pitch=clamp(s.ax*(cfg.height*.0092)+ride.pitch+.015*wingG,-.078,.058)
+  const roll=clamp(s.ay*(cfg.height*.0118)+ride.roll,-.145,.145)
+  const sink=min(.022,.015*(cfg.aero*s.vel*s.vel+wingG)/(rate*rate))
+  const heave=clamp((1-s.normalG)*.125+ride.heave-sink,-.085,.065)
+  spring(s,'pitch','pitchRate',pitch,165,7.2,rate,dt,-.095,.095)
+  spring(s,'roll','rollRate',roll,142,6.4,rate,dt,-.165,.165)
+  spring(s,'heave','heaveRate',heave,138,5.8,rate,dt,-.095,.085)
+  s.camYaw=damp(s.camYaw,clamp(s.yaw-.39*s.slide,-.623,.623),5.5,dt)
+  s.camRoll=damp(s.camRoll,clamp(s.ay*.0028,-.062,.062),4.2,dt)
   const scrape=s.scrape*.018*sin(s.time*62.9)
   s.shake=s.damage*.064*sin(s.time*82.3)+scrape+ride.vibration
 }
