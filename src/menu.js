@@ -206,7 +206,7 @@ export class Menu {
       footer=hints(['select','Select','Enter'],['resume','Resume','Esc'])
       if(matchMedia('(pointer:coarse)').matches){
         const shortcuts=[['repairDrive','Repair','R']]
-        if(!event)shortcuts.unshift(['pilotDrive',s.autopilot?'Stop cruise':'Cruise','V'])
+        if(!event)shortcuts.unshift(['pilotDrive',s.autopilot?'Stop Autopilot':'Autopilot','P'])
         footer=hints(...shortcuts)
       }
     }
@@ -221,7 +221,7 @@ export class Menu {
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Air Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Parking Air Brake',['Space']],['Shift Down / Up (12-spd)',['Z','X']],['Range Splitter (L / H)',['T']],['Engine Brake (Jake)',['J']],['Retarder (0–3)',['K']],['Diff Lock',['L']],['High-Beams',['I']],['Turn Signals (L / R)',[',','.']],['Hazard Lights',['Y']],['Windshield Wipers',['O']],['Air Horn (hold)',['G']],['Recover & repair',['R']],['Camera',['C']],['Look left / right / back',['Q','E','B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
+      const keys=[['Accelerate',['W','↑']],['Air Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Parking Air Brake',['Space']],['Shift Down / Up (12-spd)',['Z','X']],['Couple / Uncouple trailer',['T']],['Range Splitter (L / H)',['U']],['Engine Brake (Jake)',['J']],['Retarder (0–3)',['K']],['Diff Lock',['L']],['High-Beams',['I']],['Turn Signals (L / R)',[',','.']],['Hazard Lights',['Y']],['Windshield Wipers',['O']],['Air Horn (hold)',['G']],['Recover & repair',['R']],['Camera',['C']],['Look left / right / back',['Q','E','B']],['Autopilot',['P']],['Photo mode',['V']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
       body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0
@@ -290,7 +290,7 @@ export class Menu {
     if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
       const message={
         restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
-        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
+        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and Autopilot are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
         bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
@@ -371,7 +371,7 @@ export class Menu {
       this.act('tab-'+((this.group+groups.length+(code==='KeyQ'?-1:1))%groups.length))
       return
     }
-    if(code==='Escape'||code==='KeyP'&&this.page==='photo'){this.act('back');return}
+    if(code==='Escape'||code==='KeyV'&&this.page==='photo'){this.act('back');return}
     if(this.page==='photo'&&(code==='KeyF'||code==='KeyG')){
       this.act(code==='KeyF'?'aperture':'focus');return
     }

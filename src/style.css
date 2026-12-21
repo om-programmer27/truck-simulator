@@ -151,7 +151,30 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 #airGauge.warn b{color:#ffcf64}
 #airGauge.crit #airFill{background:#ff4b3a}
 #airGauge.crit{color:#ff7869;animation:truckPulse .6s ease-in-out infinite alternate}
-/* Interactive Truck Systems Status Bar */
+/* Manual transmission, above the exterior instrument dial */
+#gearbox{
+ position:absolute;right:var(--edge);bottom:calc(var(--dial) + var(--bottom)*.65 + 8px);
+ width:clamp(132px,min(12vw,22vh),192px);font-size:11px;line-height:1;
+ color:#e5edf2;background:linear-gradient(145deg,#152029ed,#080e14e0);
+ border:1px solid #ffffff38;border-radius:10px;box-shadow:0 3px 14px #060c1540;
+ text-shadow:none;font-weight:560;letter-spacing:.055em
+}
+#gearbox svg{display:block;width:100%;fill:currentColor}
+#gearbox #shiftRange{font-size:12px}
+#gearbox .shiftHeading{font-size:10px;letter-spacing:.14em;fill:#c2cfd6}
+#gearbox .gateLabels{font-size:14px}
+#gearbox .selected,#shiftRange{fill:var(--accent);font-weight:700}
+.compact #gearbox{bottom:calc(var(--dial)*.7 + var(--bottom) + 8px)}
+@media(pointer:coarse),(max-height:430px){
+ #hud #gearbox{top:calc(var(--bottom) + 60px);right:var(--safeR,var(--edge));bottom:auto;width:112px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:430px){
+ /* Keep the gates clear of the raised dial and the pedal controls. */
+ #hud #gearbox{right:calc(var(--safeR) + var(--dial) + 8px);width:104px}
+}
+@media(max-width:590px) and (orientation:portrait){
+ #hud.inEvent #gearbox{top:calc(var(--bottom) + 110px);bottom:auto;width:112px}
+}
 #truckBar{
  position:absolute;left:50%;bottom:calc(var(--bottom)*.55);transform:translateX(-50%);
  display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:8px;
@@ -166,6 +189,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  font-size:9px;font-weight:550;letter-spacing:.06em;line-height:1.15;
  transition:background .12s,color .12s,border-color .12s,box-shadow .12s
 }
+#indPilot,#indTrailer{flex:none}
 .truckBtn b{font-size:10px;font-weight:650;letter-spacing:.08em}
 .truckBtn span{font-size:8px;opacity:.85;margin-top:1px}
 .truckBtn.sig{min-width:30px;font-size:13px;padding:2px 4px}

@@ -17,8 +17,8 @@ export const groups=[
     ['fullscreen','Fullscreen','Use the entire screen when supported by the browser.']
   ]],
   ['Driving',[
-    ['assist','Handling','Tour helps you hold a line. Sport gives the rear wheels more freedom to slide.'],
-    ['gearbox','Transmission','12-speed manual with High/Low range splitter (Z/X/T) or automated-manual.'],
+    ['assist','Handling','Tour adds tyre grip. Sport gives the rear wheels more freedom to slide.'],
+    ['gearbox','Transmission','12-speed manual with High/Low range splitter (Z/X/U) or automated-manual.'],
     ['traffic','Road traffic','Add passing cars and oncoming traffic in free drive.'],
     ['rival','Time trial rival','Follow your best run or the reference car.'],
     ['cinematic','Crash camera','Briefly slow down the view after a major collision.'],

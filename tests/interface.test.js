@@ -11,13 +11,14 @@ import {dial} from '../src/hud.js'
 import {LightRig} from '../src/light.js'
 import {Glance} from '../src/glance.js'
 import {Renderer} from '../src/renderer.js'
+import {createTruckCockpit} from '../src/truck-cockpit.js'
 import {profiles} from '../src/fidelity.js'
 import {WorkTimer} from '../src/driving-resolution.js'
 import {cartography} from '../src/chart.js'
 import {Trial} from '../src/trial.js'
 import {loadFunivia} from '../src/funivia.js'
 import {loadVillages} from '../src/villages.js'
-import {TextureLoader,Texture} from 'three'
+import {Group,PerspectiveCamera,TextureLoader,Texture} from 'three'
 
 const by=id=>document.getElementById(id)
 const {window,document}=parseHTML(await readFile(new URL('../index.html',import.meta.url),'utf8'))
@@ -30,7 +31,7 @@ class Pen{
   setTransform=finite;save=finite;restore=finite;clip=finite
   beginPath=finite;closePath=finite;arc=finite;moveTo=finite
   lineTo(...args){finite(...args);ops.lines++}
-  clearRect=finite;fillRect=finite
+  clearRect=finite;fillRect=finite;roundRect=finite;drawImage=finite
   rotate=finite;translate=finite;scale=finite
   fill=finite;stroke=finite;setLineDash=finite
   fillText(str,...args){ops.text.push(str);finite(...args)}
@@ -44,7 +45,7 @@ Object.assign(globalThis,{
 window.HTMLElement.prototype.scrollIntoView=()=>{}
 window.HTMLCanvasElement.prototype.getContext=function(kind){
   assert.equal(kind,'2d');assert.notEqual(this.id,'world')
-  return new Pen()
+  return Object.assign(new Pen(),{canvas:this})
 }
 TextureLoader.prototype.loadAsync=async()=>new Texture()
 globalThis.fetch=async p=>new Response(await readFile(new URL('../public/'+p,import.meta.url)))
@@ -55,7 +56,7 @@ const funivia=await loadFunivia(u)
 const empty=()=>{}
 function fakeGame(){
   return {
-    canvas:{clientWidth:1920,clientHeight:1200},rig:new LightRig({}),look:new Glance(),data:{},cockpit:{repair:empty},villages,funivia,
+    canvas:{clientWidth:1920,clientHeight:1200},rig:new LightRig({}),look:new Glance(),data:{},cockpit:{root:{visible:false},repair:empty},villages,funivia,
     resize:empty,crashes:{reset:empty,impact:empty},trails:{reset:empty},leaves:{reset:empty},
     nature:{density:1},draw:()=>{ops.draw++},refine:empty,
     setFidelity:Renderer.prototype.setFidelity,u,sunCache:{},
@@ -77,6 +78,160 @@ function app(){
   a.menu.close()
   return a
 }
+test('The H-pattern follows the active transmission and camera through real shift inputs',async()=>{
+  const a=app(),s=a.state,box=by('gearbox')
+  const draw=()=>a.hud.update(s,s.time*1000,60)
+  const knob=()=>by('shiftKnob').getAttribute('transform')
+  draw()
+  assert(box.hidden)
+  s.vel=2.3
+  s.started=true
+  key('KeyX')
+  s.tick()
+  draw()
+  assert(s.manual&&!box.hidden)
+  assert.equal(knob(),'translate(56.00 48.00)')
+  s.tick({},.36)
+  draw()
+  assert.equal(knob(),'translate(56.00 80.00)')
+  assert.equal(by('shiftRange').textContent,'LOW')
+  key('KeyX')
+  s.tick()
+  draw()
+  s.tick({},.14)
+  draw()
+  assert.equal(knob(),'translate(71.50 64.00)')
+  s.tick({},.17)
+  draw()
+  assert.equal(knob(),'translate(87.00 48.00)')
+  key('KeyU')
+  draw()
+  assert.equal(by('shiftRange').textContent,'HIGH')
+  assert.equal(s.gear,9)
+  for(let i=1;i<=4;i++){
+    key('KeyC')
+    draw()
+    assert.equal(box.hidden,i===4)
+  }
+  key('KeyC')
+  draw()
+  assert(!box.hidden)
+  key('KeyP')
+  draw()
+  assert(box.hidden)
+  key('KeyP')
+  draw()
+  assert(!box.hidden)
+  a.action('pause')
+  await a.menu.act('settings')
+  await a.menu.act('set-gearbox')
+  a.menu.close()
+  draw()
+  assert(!s.manual&&box.hidden)
+})
+
+test('Gearbox overlay follows the rendered camera, including a temporary rear view',()=>{
+  const a=app(),g=a.game,box=by('gearbox')
+  a.prefs.camera=4
+  a.prefs.gearbox=1
+  a.applyPrefs()
+  g.draw=()=>{g.cockpit.root.visible=g.camIndex===4&&!g.look.rear}
+  a.frame(100)
+  assert(box.hidden)
+  key('KeyB')
+  a.frame(120)
+  assert(!box.hidden)
+  key('KeyB','keyup')
+  a.frame(140)
+  assert(box.hidden)
+})
+
+test('Cab lever, splitter and focus point follow manual shifts and automatic direction',()=>{
+  const cab=createTruckCockpit(u,[]),cam=new PerspectiveCamera(70,4/3)
+  const car=Object.assign(new Group(),{shell:new Group()})
+  const arm=cab.root.getObjectByName('I-Shift lever')
+  const thumb=arm.getObjectByName('High / low thumb switch')
+  const s=new Drive()
+  Object.assign(s,{manual:true,gear:6,time:1})
+  function draw(dt){
+    s.time+=dt
+    cab.update(s,cam,car)
+    const screen=cab.selector.clone().project(cam)
+    assert(Math.abs(screen.x)<1&&Math.abs(screen.y)<1&&Math.abs(screen.z)<1)
+    return arm.rotation.x
+  }
+  assert(draw(0)>0&&arm.rotation.z<0)
+  const low=thumb.position.y
+  Object.assign(s,{gear:7,range:1,shift:.42,shiftLength:.42})
+  draw(0)
+  s.shift=.21
+  assert.equal(draw(.21),0)
+  const halfway=thumb.position.y
+  s.shift=0
+  assert(draw(.22)<0&&arm.rotation.z>0)
+  assert(low<halfway&&halfway<thumb.position.y)
+  s.manual=false
+  draw(0)
+  assert(draw(.25)>0)
+  s.gear=0
+  draw(0)
+  assert.equal(draw(.25),0)
+  s.gear=-1
+  draw(0)
+  const mid=draw(.12)
+  assert(mid<0&&draw(.13)<mid)
+})
+
+test('T and TRAILER operate the hitch independently of the U range splitter',()=>{
+  const a=app(),s=a.state,button=by('indTrailer')
+  assert(s.trailer.attached)
+  key('KeyT')
+  key('KeyT','keydown',true)
+  assert(!s.trailer.attached)
+  assert.equal(s.range,0)
+  a.hud.update(s,100,60)
+  assert.equal(button.lastElementChild.textContent,'COUPLE')
+  button.click()
+  a.hud.update(s,200,60)
+  assert(s.trailer.attached)
+  assert.equal(button.lastElementChild.textContent,'COUPLED')
+  key('KeyU')
+  assert.equal(s.range,1)
+  assert(s.trailer.attached)
+})
+
+test('P and the truck bar toggle Autopilot, driving keys return control immediately',()=>{
+  const a=app(),s=a.state,button=by('indPilot')
+  assert.equal(s.autopilot,false)
+  assert.equal(button.getAttribute('aria-pressed'),'false')
+  button.click()
+  a.hud.update(s,100,60)
+  assert.equal(s.autopilot,true)
+  assert(button.classList.contains('lit-cyan'))
+  assert.equal(button.lastElementChild.textContent,'ON')
+  key('KeyP')
+  assert.equal(s.autopilot,false)
+  for(const code of ['KeyA','KeyD','ArrowLeft','ArrowRight','KeyS','ArrowDown','Space','KeyW']){
+    key('KeyP')
+    key('KeyP','keydown',true)
+    assert.equal(s.autopilot,true)
+    s.tick()
+    key(code)
+    assert.equal(s.autopilot,false,code)
+    s.tick(a.input.read())
+    key(code,'keyup')
+    assert.equal(s.autopilot,false,code)
+    if(code!=='KeyW')assert.equal(s.throttle,0)
+    if(['KeyA','ArrowLeft'].includes(code))assert(s.steerDemand<0)
+    if(['KeyD','ArrowRight'].includes(code))assert(s.steerDemand>0)
+    if(['KeyS','ArrowDown'].includes(code))assert(s.brake>0)
+  }
+  a.hud.update(s,200,60)
+  assert(!button.classList.contains('lit-cyan'))
+  assert.equal(button.getAttribute('aria-pressed'),'false')
+  assert.equal(button.lastElementChild.textContent,'OFF')
+})
+
 function uniqueIds(){
   const nodes=[...document.querySelectorAll('[id]')],ids=nodes.map(el=>el.id)
   assert.equal(ids.length,new Set(ids).size)
@@ -208,7 +363,7 @@ test('Adaptive Ultra keeps the long view in motion and returns to a full sample 
   assert(g.scale<1&&g.scale>=a.plan.floor)
   assert.equal(g.landscape.ahead,ultra.ahead)
   assert.equal(g.nature.view.crown,ultra.crown)
-  key('KeyP')
+  key('KeyV')
   a.frame(953)
   assert.equal(g.adaptive,false)
   assert.equal(g.scale,ultra.scale)
@@ -233,11 +388,11 @@ test('Throttle, side looks and paused state never leak across a menu change',()=
   key('Escape');a.frame(1180)
   assert(!a.input.read().throttle)
   assert(!a.game.look.enabled)
-  key('KeyP')
+  key('KeyV')
   assert.equal(a.menu.page,'photo')
   key('ArrowRight');key('Equal')
   assert(a.menu.orbit.azimuth>.01&&a.menu.orbit.fov<38)
-  key('KeyP')
+  key('KeyV')
   assert(!a.menu.page)
 })
 test('Time trial rules, leaving the trial and the finish menu remain functional',async()=>{
@@ -431,7 +586,7 @@ test('Paint, trim and wheel preferences reject malformed storage fields',()=>{
 
 test('The photo camera keeps its aperture and subject while cycling views',()=>{
   const a=app()
-  key('KeyP')
+  key('KeyV')
   assert.equal(a.menu.orbit.aperture,0)
   assert.equal(document.querySelector('[data-action=focus]'),null)
   key('KeyF');key('KeyG')
@@ -444,7 +599,7 @@ test('The photo camera keeps its aperture and subject while cycling views',()=>{
   assert(a.menu.orbit.azimuth<-.1)
   key('KeyF');key('KeyF')
   assert.equal(a.menu.orbit.aperture,0)
-  key('KeyP')
+  key('KeyV')
   assert.equal(a.menu.page,'')
 })
 
@@ -603,7 +758,7 @@ test('Photo starts inside the selected car, protects an exposure and restores th
   const a=app(),m=a.menu
   a.prefs.camera=4
   a.applyPrefs()
-  key('KeyP')
+  key('KeyV')
   assert.equal(m.orbit.seat,1)
   key('KeyF');key('KeyG');key('KeyG')
   assert.equal(m.orbit.focus,2)
@@ -629,7 +784,7 @@ test('Photo starts inside the selected car, protects an exposure and restores th
   assert.equal(m.orbit.focus,0)
   assert.equal(m.orbit.aperture,1)
   assert.equal(document.querySelector('[data-action=focus]').textContent.trim(),'Car')
-  key('KeyP')
+  key('KeyV')
   assert.equal(m.page,'')
   assert.equal(a.prefs.camera,4)
   assert.equal(a.game.camIndex,4)

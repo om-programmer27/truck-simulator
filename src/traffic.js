@@ -81,11 +81,11 @@ function maintain(s){
   }
 }
 
-function speedForRoute(d,start,step,end,grip,ceiling){
+function speedForRoute(d,start,step,end,grip,ceiling,decel=4.97){
   let target=ceiling
   for(let i=start;i<=end;i+=step){
     const k=abs(curve(d+i))
-    if(k>.0011)target=min(target,sqrt(grip/k+max(0,i-18)*9.94))
+    if(k>.0011)target=min(target,sqrt(grip/k+max(0,i-18)*2*decel))
   }
   return target
 }
@@ -117,6 +117,11 @@ function plan(s){
         lane=2.792
         target=min(target,follow(gap,t.speed,0))
       }
+    }
+    const parked=s.trailer?.parked
+    if(parked){
+      const gap=(parked.d-t.d)*direction
+      if(gap>0&&gap<100&&abs(t.l-parked.l)<2.65)target=min(target,follow(gap-(direction>0?7:1),t.speed,0))
     }
     const dp=(s.d-t.d)*direction
     const dx=abs(t.l-s.l)-abs(sin(s.yaw))*1.45
@@ -162,7 +167,6 @@ function passCandidate(s,blocked,grip){
   const duration=(leader.d-s.d+22)/max(1,gain)+3.71
   const free=duration*54.2+43
   if(gain<6.4||free>766||s.l<1.3)return null
-  if(ranges(s.d,towns,252)&&!blocked.wrecked)return null
   for(const t of s.traffic){
     if(!t.active||t.sign>0||t===blocked)continue
     const gap=t.d-s.d
@@ -172,12 +176,13 @@ function passCandidate(s,blocked,grip){
 }
 function cruisePlan(s){
   let target=ranges(s.d,towns,55)?18.9:33.92
-  const limit=8.36*s.car.grip
-  target=speedForRoute(s.d,1,7,143,limit,target)
+  // Leave traction for steering while slowing a loaded truck on a descent.
+  const limit=3.9*s.car.grip
+  target=speedForRoute(s.d,1,7,267,limit,target,2.2)
   let blocked=null
   for(const car of s.nearby){
     const gap=car.d-s.d
-    if(gap>0&&gap<88&&abs(car.l-MIN_LANE)<2.36&&(car.sign===1||car.wrecked)){
+    if(gap>0&&gap<270&&abs(car.l-MIN_LANE)<2.65){
       if(!blocked||gap<blocked.d-s.d)blocked=car
     }
   }
@@ -185,14 +190,16 @@ function cruisePlan(s){
   // pass and the return to the right. A stopped car can be passed slowly.
   if(s.passing){
     if(!s.passing.active||s.passing.d<s.d-17.4)s.passing=null
-  }else if(blocked&&blocked.d-s.d<39&&(blocked.wrecked||s.vel>14&&s.d<LENGTH-410)){
+  }else if(blocked?.wrecked&&blocked.d-s.d<39){
+    // Follow moving traffic. A loaded truck cannot guarantee overtaking speed.
     s.passing=passCandidate(s,blocked,limit)
   }
   if(blocked&&(!s.passing||s.l>-.74)){
     const gap=blocked.d-s.d
-    const margin=s.passing?(blocked.wrecked?7.2:11.2):17.2
-    target=min(target,max(0,blocked.speed+(gap-margin)*.536))
-    target=min(target,sqrt(max(0,(gap-8)*12+blocked.speed**2)))
+    const margin=s.passing?8:17.2
+    const leadSpeed=blocked.wrecked?0:max(0,blocked.speed*blocked.sign)
+    target=min(target,max(0,leadSpeed+(gap-margin)*.536))
+    target=min(target,sqrt(max(0,(gap-10)*4.4+leadSpeed**2)))
   }
   s.cruiseTarget=target
 }

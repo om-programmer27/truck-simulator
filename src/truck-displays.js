@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {gearLabel} from './shifter.js'
 import {asset} from './asset.js'
 import {extent} from './chart-extent.js'
 import {label} from './instrument-type.js'
@@ -113,9 +114,8 @@ function gauges(c,s,speed,rpm,psi){
   label(c,psi,airX,142,83,psi<80?air:white,620)
   label(c,psi<65?'LOW':'AIR',airX,256,32,air,680)
 
-  const gear=s.gear>0?((s.gear-1)%6+1)+(s.range||s.gear>=7?'H':'L'):s.gear<0?'R':'N'
   label(c,speed,415,118,141,white,620,'center','',205)
-  label(c,gear,593,119,76,hot?amber:ice,685)
+  label(c,gearLabel(s),593,119,76,hot?amber:ice,685)
   label(c,s.manual&&!s.autopilot?'MAN':'AUTO',593,199,29,silver,635)
 }
 
@@ -234,6 +234,17 @@ function navigationChart(c,atlas){
 
 export function createTruckDisplays(){
   const base=canvas(960,300),face=canvas(960,300),map=canvas(512,320)
+  const badge=canvas(256,160),selector=panel(badge,'I-Shift selector')
+  let lastGate
+  function showGate(value){
+    if(value===lastGate)return
+    lastGate=value
+    badge.fillStyle='#0c141a'
+    badge.fillRect(0,0,256,160)
+    label(badge,value,128,61,126,value==='R'?amber:ice,660)
+    label(badge,'I-SHIFT',128,136,34,silver,640,'center','wide')
+    selector.uniforms.screenMap.value.needsUpdate=true
+  }
   const cluster=panel(face,'Truck instruments'),navigation=panel(map,'Passo Sera navigation')
   const atlas=typeof Image==='undefined'?null:new Image()
   if(atlas)atlas.src=asset('./surface/relief.webp')
@@ -280,5 +291,5 @@ export function createTruckDisplays(){
       relief=atlas?.naturalWidth
     }
   }
-  return {cluster,navigation,update}
+  return {cluster,navigation,selector,showGate,update}
 }

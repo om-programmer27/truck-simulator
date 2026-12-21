@@ -26,7 +26,7 @@ export function resetRide(s){
   const {front,rear,offset,rearOffset,trailerAxles}=TRUCK
   s.ride={
     wheels:[wheel(-offset,front),wheel(offset,front),wheel(-rearOffset,rear),wheel(rearOffset,rear)],
-    trailerWheels:trailerAxles.flatMap(z=>[-rearOffset,rearOffset].map(x=>({...contact(x,z),spin:0}))),
+    trailerWheels:s.trailer?.parked?.wheels??trailerAxles.flatMap(z=>[-rearOffset,rearOffset].map(x=>({...contact(x,z),spin:0}))),
     burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:offset*2,water:0,drag:0,
     frontShock:0,leftShock:0,rack:0,frontRate:0,leftRate:0,rackRate:0,
     pull:0,shoulder:0,heave:0,pitch:0,roll:0,vibration:0
@@ -123,20 +123,25 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const follow=1-exp(-dt*57)
   const filter=1-.77*smooth(27,78,speed)
   let sum=0,edge=0
-  for(let i=0;i<4+ride.trailerWheels.length;i++){
+  const angle=s.trailer?.angle||0
+  const ca=Math.cos(angle),sa=Math.sin(angle)
+  const hubs=s.trailer?.parked?4:4+ride.trailerWheels.length
+  for(let i=0;i<hubs;i++){
     const w=i<4?wheels[i]:ride.trailerWheels[i-4]
-    const d=s.d-(w.z*cy+w.x*sy),l=s.l+(w.x*cy-w.z*sy)
+    const x=i<4?w.x:w.x*ca+(w.z-TRUCK.rear)*sa
+    const z=i<4?w.z:TRUCK.rear+(w.z-TRUCK.rear)*ca-w.x*sa
+    const d=s.d-(z*cy+x*sy),l=s.l+(x*cy-z*sy)
     const previous=abs(w.d-d)<1.5?w.d:d
     w.d=d
     w.l=l
     // Subtract the tangent plane already applied by the renderer. Move the
     // contact datum with the grade so a crest doesn't produce a false impact.
-    const ground=clamp(pavement(d,l)-centre+w.z*slope-w.x*cant,-.12,.12)
+    const ground=clamp(pavement(d,l)-centre+z*slope-x*cant,-.12,.12)
     w.travel+=ground-w.ground
     w.ground=ground
     // Each dual hub has two tread centres 344 mm apart on the scaled
     // truck. Only the nearer tread touches a line, stud or shoulder.
-    const lane=abs(l),twin=i<2?0:.172*abs(cy)
+    const lane=abs(l),twin=i<2?0:.172*abs(i<4?cy:cy*ca+sy*sa)
     w.shoulder=smooth(3.71,4.36,lane+twin)
     const dash=abs(((d+5)%9+9)%9-4.5)
     w.paint=1-smooth(.019,.151,abs(abs(lane-3.937)-twin))+

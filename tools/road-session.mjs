@@ -247,7 +247,7 @@ try{
         try{
           app.saving=false
           for(const key of keys){
-            if(key==='KeyP'&&!m.page)app.action('photo')
+            if(key==='KeyV'&&!m.page)app.action('photo')
             else if(key==='lookBack')g.look.update({back:true},.02,false,true)
             else if(key==='return')g.look.update({},.02,false,true)
             else if(key==='pan'){
@@ -270,7 +270,7 @@ try{
       console.log(id,'state',camera.join(','))
       await shot(id)
     }
-    await update('driver',1,['KeyP'],8)
+    await update('driver',1,['KeyV'],8)
     await update('passenger',2,['KeyC','KeyF'],16)
     await update('dials',3,['KeyC','KeyF','KeyG','KeyG'],16)
     const [download]=await Promise.all([
@@ -292,7 +292,7 @@ try{
     await update('pan',3,['pan','Minus'],16)
     await update('selector',4,['KeyC','KeyG'],16)
     await update('exterior',0,['KeyF','KeyC'],8)
-    await update('lookBack',-1,['KeyP','lookBack'],4)
+    await update('lookBack',-1,['KeyV','lookBack'],4)
     await update('return',-1,['return'],6)
   }else if(scenario==='console'){
     for(const [car,id] of ['corsa','falco','strale'].entries()){

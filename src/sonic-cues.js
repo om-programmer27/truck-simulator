@@ -394,6 +394,9 @@ export class AcousticCues{
       case 'start':
         this.contact('engage',.131,.003,-.092,.94)
         break
+      case 'trailer':
+        this.fifthWheel(data,state)
+        break
       case 'airRelease':
         this.airBrakeRelease(data,state)
         break
@@ -410,6 +413,25 @@ export class AcousticCues{
         this.airHorn(!!data)
         break
       default:this.menu(action,track)
+    }
+  }
+  fifthWheel(coupled,state){
+    const gain=1-.38*(state?.packet?.[14]||0)
+    // Jaw impact, steel plate modes and the secondary safety catch.
+    this.play(164,52,.24,.21*gain,0,0,0,.002)
+    this.play(1900,580,.108,.29*gain,0,-.08,1.2,.001)
+    for(const [hz,level] of [[326,.084],[711,.046],[1247,.032]]){
+      this.play(hz,hz*.984,.32,level*gain,.006,0,0,.001)
+    }
+    this.play(3440,1420,.07,.23*gain,coupled?.078:.136,.09,2,.001)
+    if(coupled){
+      // Relay valve opens, pressure builds, then the valve snaps shut.
+      this.play(480,3100,.94,.26*gain,.16,0,1.35,.21)
+      this.play(740,1810,.73,.09*gain,.18,0,4,.15)
+      this.play(1800,710,.055,.1*gain,.89,0,1,.002)
+    }else{
+      this.play(5600,1050,.98,.36*gain,.18,-.12,.86,.008)
+      this.play(2400,390,.67,.23*gain,.19,.12,1.1,.018)
     }
   }
   // Pressurized air-brake release hiss (pssshh-t!)

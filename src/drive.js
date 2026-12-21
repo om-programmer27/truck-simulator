@@ -1,3 +1,4 @@
+import {newTrailer,toggleTrailer} from './trailer.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
@@ -71,7 +72,7 @@ export class Drive {
     const d=mode==='race'?0:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
-    Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
+    Object.assign(this,{mode,d,trailer:newTrailer(),l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
       started:false,finished:false,sector:stageAt(d),entry:d,passes:0,
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
@@ -90,6 +91,7 @@ export class Drive {
     if(this.finished)return
     this.hitHistory.clear()
     this.pair?.resetCar()
+    if(this.trailer.attached)this.trailer=newTrailer()
     const penalty=this.racing&&this.started&&!this.wrecked?3:0
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
@@ -127,6 +129,10 @@ export class Drive {
     this.nextPlan=0
     this.cruiseLane=this.l
     if(this.autopilot)this.valid=false
+    else{
+      // Release AI commands immediately. The physical rack still moves smoothly.
+      this.angle=this.throttle=this.driveLoad=this.brake=0
+    }
     this.event('pilot',this.autopilot)
     return this.autopilot
   }
@@ -139,6 +145,7 @@ export class Drive {
     this.request=direction
     return true
   }
+  toggleTrailer(){return toggleTrailer(this)}
   toggleRange(){
     if(this.wrecked||this.finished)return false
     this.range=this.range?0:1
@@ -150,11 +157,13 @@ export class Drive {
     return this.range
   }
   toggleJake(){
+    if(this.autopilot)this.toggleCruise()
     this.jakeBrake=!this.jakeBrake
     this.event('switchClick',this.jakeBrake)
     return this.jakeBrake
   }
   cycleRetarder(dir=1){
+    if(this.autopilot)this.toggleCruise()
     this.retarder=((this.retarder||0)+dir+4)%4
     this.event('switchClick',this.retarder>0)
     return this.retarder

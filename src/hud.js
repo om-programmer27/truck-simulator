@@ -1,3 +1,5 @@
+import {gearLabel,selectorPose} from './shifter.js'
+import {canCouple} from './trailer.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -31,6 +33,64 @@ function axleDiagram(mask,ruptured){
     wheels+='<rect x="'+(i%2?17.1:.9)+'" y="'+(i<2?3.5:18.5)+'" width="4" height="8" rx="1.25" fill="'+ink+'"/>'
   }
   return '<svg class="axle" viewBox="0 0 22 30" aria-hidden="true"><path fill="none" stroke="#dce8e7" stroke-width="1.2" stroke-linejoin="round" d="M7 25.5V6Q7 2 11 2T15 6V25.5Q15 28 11 28T7 25.5ZM7.3 10H15M7.3 21H15"/>'+wheels+'</svg>'
+}
+
+const gearbox=`<div id="gearbox" hidden role="img" aria-label="Manual gearbox">
+  <svg viewBox="0 0 144 106" aria-hidden="true">
+    <defs>
+      <linearGradient id="shiftSteel" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset=".54" stop-color="#899aa2"/><stop offset="1" stop-color="#455663"/>
+      </linearGradient>
+    </defs>
+    <text x="11" y="16" class="shiftHeading">MANUAL</text>
+    <rect x="85" y="4" width="53" height="17" rx="4" fill="#ffffff12"/>
+    <rect x="90" y="7" width="8" height="11" rx="2" fill="#080d12"/>
+    <rect id="splitThumb" x="91" y="13" width="6" height="4" rx="1" fill="#ffd164"/>
+    <text id="shiftRange" x="117" y="16" text-anchor="middle">LOW</text>
+    <path d="M0 25H144" stroke="#ffffff21"/>
+    <path d="M25 48V64H118M56 48V80M87 48V80M118 48V80" fill="none" stroke="#080d12" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25 48V64H118M56 48V80M87 48V80M118 48V80" fill="none" stroke="#95a8b4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#d6e5ed">
+      <circle cx="25" cy="48" r="2.5"/>
+      <circle cx="56" cy="48" r="2.5"/><circle cx="56" cy="80" r="2.5"/>
+      <circle cx="87" cy="48" r="2.5"/><circle cx="87" cy="80" r="2.5"/>
+      <circle cx="118" cy="48" r="2.5"/><circle cx="118" cy="80" r="2.5"/>
+    </g>
+    <g class="gateLabels" text-anchor="middle">
+      <text x="12" y="68">N</text><text x="25" y="38">R</text>
+      <text x="56" y="38">1</text><text x="56" y="100">2</text>
+      <text x="87" y="38">3</text><text x="87" y="100">4</text>
+      <text x="118" y="38">5</text><text x="118" y="100">6</text>
+    </g>
+    <line id="shiftRail" y1="64" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+    <g id="shiftKnob">
+      <circle r="8.6" fill="#080c12"/><circle r="7.6" fill="url(#shiftSteel)"/>
+      <circle r="6" fill="#17232b"/><circle r="4.1" fill="#ffd164"/>
+    </g>
+  </svg>
+</div>`
+
+function drawGearbox(s,exterior){
+  const widget=$('gearbox')
+  const p=exterior&&selectorPose(s,true)
+  const hidden=!p||!p.manual
+  if(widget.hidden!==hidden)widget.hidden=hidden
+  if(hidden)return
+  const range=p.high?'HIGH':'LOW'
+  const active=p.active
+  const label='Manual gearbox, '+active+', '+range+' range'
+  if(widget.getAttribute('aria-label')!==label){
+    widget.setAttribute('aria-label',label)
+    for(const el of widget.querySelectorAll('.gateLabels text'))el.classList.toggle('selected',el.textContent===active)
+    text($('shiftRange'),range)
+  }
+  const x=(87+p.x*31).toFixed(2),y=(64+p.y*16).toFixed(2)
+  attribute($('shiftKnob'),'transform','translate('+x+' '+y+')')
+  const rail=$('shiftRail')
+  attribute(rail,'x1',x)
+  attribute(rail,'x2',x)
+  attribute(rail,'y2',y)
+  attribute($('splitThumb'),'y',(13-p.split*5).toFixed(2))
 }
 
 export class HUD{
@@ -68,14 +128,17 @@ export class HUD{
         <svg id="speedFace" viewBox="-78 -36 156 72" fill="none" stroke="currentColor" stroke-width="5.66" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"></svg>
         <span id="units">km/h</span>
         <div id="airGauge" aria-label="Air brake pressure"><span id="airLabel">AIR</span><div class="airTrack"><i id="airFill"></i></div><b id="airPsi">115</b></div>
-        <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
+        <div class="assists"><span id="abs">ABS</span><span id="driveMode">Auto 12</span><span id="tcs">TCS</span></div>
       </div>
+      `+gearbox+`
       <div id="truckBar" role="toolbar" aria-label="Truck systems">
         <button class="truckBtn sig" id="indSigL" data-do="signalLeft" title="Left turn signal (,)">◄</button>
-        <button class="truckBtn" id="indRange" data-do="range" title="High / Low range splitter (T)"><b>RNG</b><span>LOW</span></button>
+        <button class="truckBtn" id="indRange" data-do="range" title="High / Low range splitter (U)"><b>RNG</b><span>LOW</span></button>
         <button class="truckBtn" id="indJake" data-do="jake" title="Engine Brake / Jake Brake (J)"><b>JAKE</b><span>OFF</span></button>
         <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
         <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
+        <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
+        <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
         <button class="truckBtn" id="indBeam" data-do="highBeam" title="Headlight High-Beams (I)"><b>BEAM</b><span>LOW</span></button>
         <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
         <button class="truckBtn" id="indWip" data-do="wipers" title="Windshield Wipers (O)"><b>WIP</b><span>OFF</span></button>
@@ -106,6 +169,7 @@ export class HUD{
     this.compact=p.layout===1
     this.root.classList.toggle('compact',this.compact)
     this.dialVisible=p.camera!==4
+    if(!this.dialVisible||!p.gearbox)$('gearbox').hidden=true
     this.root.querySelector('.instruments').hidden=!this.dialVisible
     this.nextMap=0
   }
@@ -123,7 +187,8 @@ export class HUD{
   expire(now){
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
-  update(s,now,fps){
+  update(s,now,fps,exterior=this.dialVisible){
+    drawGearbox(s,exterior)
     const section=stageAt(s.d)
     const dest=Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
@@ -185,11 +250,10 @@ export class HUD{
         $('speedFace').innerHTML=outlinedSpeed(n)
       }
       const manual=s.manual&&!s.autopilot&&s.gear>0
-      const gLabel=s.gear<0?'R':(((s.gear-1)%6)+1)+(s.range||s.gear>=7?'H':'L')
-      text($('gear'),(s.gear<0?'':(manual?'M':'A'))+gLabel)
+      text($('gear'),(s.gear<=0?'':(manual?'M':'A'))+gearLabel(s))
       $('gear').classList.toggle('sequential',manual)
       $('gear').classList.toggle('shiftReady',s.rpm>s.maxRPM*.90)
-      text($('driveMode'),s.autopilot?'Cruise':s.assist)
+      text($('driveMode'),s.autopilot?'Pilot':s.manual?'Man 12':'Auto 12')
       $('tcs').classList.toggle('active',s.tcs>.14)
       $('abs').classList.toggle('active',s.abs>.14)
       // Air brake reservoir pressure readout
@@ -201,6 +265,16 @@ export class HUD{
       $('airGauge').classList.toggle('crit',psi<65)
     }
     // Interactive Truck Dashboard Indicators
+    const trailer=$('indTrailer')
+    const coupled=s.trailer?.attached??true,ready=canCouple(s)
+    trailer.classList.toggle('lit-amber',!coupled&&!ready)
+    trailer.classList.toggle('lit-sig',ready)
+    trailer.setAttribute('aria-pressed',String(coupled))
+    text(trailer.lastElementChild,coupled?'COUPLED':ready?'COUPLE':'PARKED')
+    const pilot=$('indPilot')
+    pilot.classList.toggle('lit-cyan',s.autopilot)
+    pilot.setAttribute('aria-pressed',String(s.autopilot))
+    text(pilot.lastElementChild,s.autopilot?'ON':'OFF')
     const hiRange=!!(s.range||s.gear>=7)
     $('indSigL').classList.toggle('lit-sig',!!s.signalLeftFlash)
     $('indSigR').classList.toggle('lit-sig',!!s.signalRightFlash)

@@ -88,6 +88,7 @@ uniform samplerCube probe;
 uniform float brake, lamps, interiorShade, reverse;
 #ifdef TRUCK
 uniform vec2 indicators;
+uniform float trailerPower;
 #endif
 #ifdef LITE
 uniform vec4 mirrorLamps;
@@ -360,7 +361,11 @@ void main(){
     color+=vec3(1.48*t,.686*t*t,.113*t*t*t);
   }
   if(m==9)color+=vec3(1.,.139,.074)*(1.34+brake*1.56);
-  if(m==8)color+=vec3(1.,.073,.04)*(.16+brake*2.7);
+  float stopLight=brake;
+#ifdef TRUCK
+  stopLight*=trailerPower;
+#endif
+  if(m==8)color+=vec3(1.,.073,.04)*(.16+stopLight*2.7);
 #ifdef TRUCK
   // Emission comes from the original lens faces, including the repeaters
   // in the mirror caps and along the cargo box.
@@ -369,9 +374,10 @@ void main(){
   if(m==7)color+=vec3(.24,.012,.004);
   if(m==13){
     float on=vLocal.x<0.?indicators.x:indicators.y;
+    if(vLocal.z>-.99)on*=trailerPower;
     color=color*.48+vec3(1.,.322,.012)*(.19+on*2.6);
   }
-  if(m==11&&vLocal.z>7.&&abs(vLocal.x)>.45)color+=vec3(.78,.89,1.)*reverse;
+  if(m==11&&vLocal.z>7.&&abs(vLocal.x)>.45)color+=vec3(.78,.89,1.)*reverse*trailerPower;
 #else
   // The headlamp has a dark convex lens over a reflective cup. Only
   // the small focal image and light pipes are tagged as emitters.
@@ -414,7 +420,7 @@ void main(){
   #else
     float tag=surfaceTag;
   #endif
-  if(m==9 || (m==8 && brake>.1)) tag+=.116;
+  if(m==9 || (m==8 && stopLight>.1)) tag+=.116;
   gl_FragColor=vec4(aerial(color,P),tag);
 }`
 export class Motor extends T.Group{
@@ -490,7 +496,7 @@ export class Motor extends T.Group{
     const rack=turn*this.data.offset/(this.data.rear-this.data.front)
     if(this.data.isTruck){
       poseTruck(this,ride,steer,frontRad,rollRad)
-      // The long, rigid cargo body moves less than the driver's sprung seat.
+      // Cab suspension is independent of the frame-mounted fifth wheel.
       pitch=T.MathUtils.clamp(pitch*.26,-.016,.016)
       roll=T.MathUtils.clamp(roll*.55,-.045,.045)
       heave=T.MathUtils.clamp(heave,-.035,.035)

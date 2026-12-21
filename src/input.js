@@ -3,9 +3,9 @@ import {TouchDeck} from './touch.js'
 import {Feedback} from './feedback.js'
 
 const commands={
-  Escape:'pause',KeyP:'photo',KeyH:'hud',KeyC:'camera',KeyV:'pilot',
+  Escape:'pause',KeyV:'photo',KeyH:'hud',KeyC:'camera',KeyP:'pilot',
   KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift',
-  KeyT:'range',KeyJ:'jake',KeyK:'retarder',KeyL:'diffLock',
+  KeyT:'trailer',KeyU:'range',KeyJ:'jake',KeyK:'retarder',KeyL:'diffLock',
   KeyI:'highBeam',Comma:'signalLeft',Period:'signalRight',KeyY:'hazards',KeyO:'wipers'
 }
 const directions={
@@ -14,7 +14,7 @@ const directions={
   KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back',KeyG:'horn'
 }
 const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
-const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyP','Escape','KeyV',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyV','Escape','KeyP',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 const deadZone=x=>Math.sign(x)*clamp((Math.abs(x)-.098)/.902,0,1)
 export class Input {
   constructor(app){
@@ -38,6 +38,10 @@ export class Input {
       if(app.menu.page){
         if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
       }else if(directions[code]){
+        // A quick tap can start and end between two physics frames.
+        if(app.state.autopilot&&['left','right','brake','hand','throttle'].includes(directions[code])){
+          app.action('pilot')
+        }
         this.keys.add(code)
       }else if(!e.repeat)app.action(commands[code])
     })

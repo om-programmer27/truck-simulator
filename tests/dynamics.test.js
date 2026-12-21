@@ -41,6 +41,49 @@ function frameMomentum(a,b){
   return p
 }
 
+test('Manual steering and pedals ignore route curvature, yaw and lane position',()=>{
+  for(const assist of ['tour','sport'])for(const mode of ['drive','trial','race']){
+    const {s}=fixture({assist,mode})
+    s.pace=()=>assert.fail('manual driving called Autopilot')
+    for(const turn of [0,-1,1]){
+      let reference
+      for(const sign of [-1,1]){
+        s.reset()
+        assert.equal(s.autopilot,false)
+        s.started=true
+        s.d=sign<0?1450:1760
+        s.l=sign
+        s.yaw=sign*.2
+        s.rot=sign*.3
+        setSpeed(s,21)
+        s.tick({turn})
+        assert.equal(s.throttle,0)
+        assert.equal(s.brake,0)
+        assert.equal(Math.sign(s.steerDemand),turn)
+        if(reference!==undefined)near(s.steerDemand,reference)
+        reference=s.steerDemand
+        s.tick()
+        assert.equal(s.steerDemand,0)
+      }
+    }
+  }
+})
+
+test('Autopilot brakes for a wreck when the other lane is occupied',()=>{
+  const {s,get}=fixture({traffic:true})
+  const [wreck,oncoming]=[s.traffic.find(t=>t.sign===1),s.traffic.find(t=>t.sign===-1)]
+  Object.assign(wreck,{d:180,wrecked:true,speed:0})
+  Object.assign(oncoming,{d:185,wrecked:true,speed:0})
+  setSpeed(s,29)
+  s.toggleCruise()
+  advance(s,19)
+  assert.equal(get('impact').length,0)
+  assert(s.d>140&&s.d<174&&s.kmh<1)
+  assert(s.autopilot)
+  s.reset()
+  assert.equal(s.autopilot,false)
+})
+
 test('A parked chassis stays quiet on a grade and cannot reverse through the start',()=>{
   const {s,get}=fixture({start:12911})
   advance(s,2.1)
@@ -399,15 +442,16 @@ test('Rapid changes to all controls keep body motion finite and inside the road 
 })
 
 for(let car=0;car<3;car++)for(const traffic of [false,true]){
-  const title='Cruise completes all six wet sectors in the '+lineup[car].name+(traffic?' with two-way traffic':' on an empty road')
+  const title='Autopilot completes all six wet sectors in the '+lineup[car].name+(traffic?' with two-way traffic':' on an empty road')
   test(title,()=>{
     const {s,get}=fixture({car,traffic,assist:'sport'})
     assert.equal(s.toggleCruise(),true)
-    let separation=Infinity,fleet=0
+    let separation=Infinity,followingGap=Infinity,fleet=0
     for(let i=0;i<120*1800&&!s.finished;i++){
       s.tick()
       fleet=max(fleet,s.traffic.length)
       for(const other of s.nearby){
+        if(other.sign===1&&other.d>s.d)followingGap=min(followingGap,other.d-s.d)
         if(abs(other.d-s.d)<4.4)separation=min(separation,abs(s.l-other.l))
       }
     }
@@ -417,9 +461,9 @@ for(let car=0;car<3;car++)for(const traffic of [false,true]){
     assert.equal(get('finish').length,1)
     assert.equal(s.sectorTimes.length,6)
     near(s.sectorTimes.reduce((sum,n)=>sum+n,0),s.timing)
-    assert.ok(s.peak>110&&s.peak<130)
+    assert.ok(s.peak>(traffic?75:105)&&s.peak<130)
     assert.ok(fleet<=15&&separation>2.4)
-    if(traffic)assert.ok(s.passes>=4&&get('pass').length===s.passes)
-    else assert.equal(s.passes,0)
+    if(traffic)assert.ok(followingGap>8&&followingGap<30)
+    assert.equal(s.passes,0)
   })
 }

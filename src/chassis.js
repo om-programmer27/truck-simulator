@@ -1,3 +1,4 @@
+import {stepTrailer} from './trailer.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
@@ -131,7 +132,9 @@ function powertrain(s,cfg,dt){
   const torque=(.62+.58*lowEnd)*peakBand*cfg.boost
   const hp=s.car.power
   // Higher drivetrain torque multiplier in low gears for steep Passo Sera climbs
-  const power=hp*745.7*.90/s.car.weight
+  // Removing the loaded box leaves the tractor and its driveline.
+  const mass=s.trailer?.parked?s.car.weight*.54:s.car.weight
+  const power=hp*745.7*.90/mass
   const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6
   const lowGearBoost=s.gear>0&&s.gear<=6?1.18:1.0
   const demand=back?-s.driveLoad*2.45*smooth(7.2,5.8,speed):
@@ -219,8 +222,8 @@ export function resetChassis(s){
 // banked curve changes this tangent even with both wheels pointed straight.
 export function stepChassis(s,input,dt){
   const cfg=setup[s.carId],car=lineup[s.carId]
-  const auto=s.autopilot,tour=s.assist==='tour'
-  const pilot=auto||tour
+  const auto=s.autopilot
+  const stable=auto||s.assist==='tour'
   const hand=s.wrecked?0:clamp(+input.hand||0,0,1)
   const turn=s.wrecked?0:clamp(+input.turn||0,-1,1)
   const gas=s.wrecked?0:clamp(+input.throttle||0,0,1)
@@ -229,7 +232,8 @@ export function stepChassis(s,input,dt){
   s.throttle=damp(s.throttle,gas,gas>s.throttle?10:18,dt)
   s.hand=damp(s.hand,hand,hand>s.hand?8:5,dt)
   s.brake=damp(s.brake,stop,14,dt)
-  s.angle=damp(s.angle,turn,auto?12:turn===0?8.5:turn*s.angle<0?7.2:4.8,dt)
+  // Driver demand changes immediately. Only the physical rack takes time to move.
+  s.angle=auto?damp(s.angle,turn,12,dt):turn
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
   const incline=bank(s.d)-.00234*s.l
@@ -243,7 +247,7 @@ export function stepChassis(s,input,dt){
   // Differential lock recovers traction loss in wet/rain conditions
   const diffBonus=s.diffLock?1.16:1.0
   const wet=s.wetness*(1-.54*s.lamps)
-  const coefficient=car.grip*(1.08-.24*wet*(s.diffLock?.55:1))*(pilot?1.05:1)*diffBonus
+  const coefficient=car.grip*(1.08-.24*wet*(s.diffLock?.55:1))*(stable?1.05:1)*diffBonus
   stepAero(s,dt)
   const wingDown=s.ride.wingDownN/car.weight
   const g=GRAVITY*(s.normalG+cfg.aero*speed*speed)+wingDown
@@ -260,29 +264,29 @@ export function stepChassis(s,input,dt){
   const a=cfg.wb*(1-cfg.front),b=cfg.wb*cfg.front
   const dir=u<-.01?-1:1
   const beta=atan2(v,max(2.4,speed))
-  const course=s.yaw+dir*beta
-  const reverse=dir<0
-  const inputMax=min(speed*.887*cfg.lock/cfg.wb,grip*(pilot?1.06:1.2)/max(3,speed))
-  const preview=curve(s.d+u*(auto ? .138:.103))
-  // Timed sectors deliberately leave most of each turn to the driver.
-  const feed=auto?1:s.racing?(tour ? .281:.143):(tour ? .889:.436)
-  const rFeed=preview*u*feed/max(.82,1-s.l*preview)
-  const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)
-  const headingError=clamp(course,-.47,.47)
-  const aimAssist=reverse?0:(rFeed-straighten*headingError)
-  const demand=(s.angle+s.alignment)*inputMax*dir+(1-.727*s.hand)*aimAssist
-  const target=clamp(demand,-inputMax*1.215,inputMax*1.215)
+  // Manual lock depends only on speed and driver input. Road heading and
+  // measured yaw rate are feedback signals for the automatic driver only.
   const low=1-smooth(3,10,speed)
-  // Geometric lock, slip compensation, then a stabilizing rack correction.
-  const kinematic=atan(cfg.wb*target/max(.61,speed))*dir
-  const slipComp=target*speed*.00176*dir
-  const rateComp=clamp((target-r)*.098*dir,-.104,.104)
-  const manual=s.angle*cfg.lock
-  const desired=mix(kinematic+slipComp+rateComp,manual,low)
+  const steeringLock=min(cfg.lock,atan(cfg.wb*9/max(1,speed*speed)))
+  let desired=(s.angle+s.alignment)*steeringLock
+  let target=0
+  if(auto){
+    const inputMax=min(speed*.887*cfg.lock/cfg.wb,grip*1.06/max(3,speed))
+    const preview=curve(s.d+u*.138)
+    const rFeed=preview*u/max(.82,1-s.l*preview)
+    const course=clamp(s.yaw+dir*beta,-.47,.47)
+    const aim=u<-.01?0:rFeed-clamp(speed*.53,.06,3.92)*course
+    const demand=(s.angle+s.alignment)*inputMax*dir+(1-.727*s.hand)*aim
+    target=clamp(demand,-inputMax*1.215,inputMax*1.215)
+    const kinematic=atan(cfg.wb*target/max(.61,speed))*dir
+    const slipComp=target*speed*.00176*dir
+    const rateComp=clamp((target-r)*.098*dir,-.104,.104)
+    desired=mix(kinematic+slipComp+rateComp,s.angle*cfg.lock,low)
+  }
   // The driver can oppose a damaged rack. A fresh tie-rod strike reaches
   // the wheels even when the wreck has no steering input.
   s.steerDemand=clamp((s.wrecked?0:desired)+ride.rack,-cfg.lock,cfg.lock)
-  s.steer=damp(s.steer,s.steerDemand,19.5,dt)
+  s.steer=damp(s.steer,s.steerDemand,auto?19.5:10,dt)
   const sd=sin(s.steer),cd=cos(s.steer)
   const fwdFront=u*cd+(v+a*r)*sd
   const frontSlip=atan2(u*sd-(v+a*r)*cd,max(5.5,abs(fwdFront)))
@@ -299,7 +303,7 @@ export function stepChassis(s,input,dt){
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
   const stopR=serviceR+s.hand*7.5*rolling
   const driveF=drive*cfg.drive,driveR=drive*(1-cfg.drive)
-  const priority=brake>.052 ? .78:pilot ? .93:.79
+  const priority=brake>.052 ? .78:stable ? .93:.79
   const rearPriority=brake>.052 ? .968:priority
   // ABS backs pressure off before lock-up, retaining a steering margin
   // under full braking. Wet surfaces need a larger margin.
@@ -319,7 +323,7 @@ export function stepChassis(s,input,dt){
   const lateral=ay+groundY
   // A wetter or softer right shoulder tugs the car to the right while
   // coasting. Under hard braking the higher-grip side can pull it back.
-  // ABS and the steering assist damp the imbalance without removing it.
+  // ABS and suspension compliance damp the imbalance without removing it.
   const split=splitF*cd+splitR
   // Use only the achieved share of braking force. Drag, grade and later
   // collision impulses cannot heat the discs or introduce pad imbalance.
@@ -327,18 +331,17 @@ export function stepChassis(s,input,dt){
   const brakeR=clamp(dir*(driveR-fx1),0,stopR)
   const splitLimit=(ride.fadeBiasF||ride.fadeBiasR) ? .31:1.75
   const imbalance=clamp(split,-splitLimit,splitLimit)
-  const roadMoment=(dir*ride.pull+imbalance*ride.track*.5)*(pilot ? .283:.555)*smooth(2,9,speed)
+  const roadMoment=(dir*ride.pull+imbalance*ride.track*.5)*(stable ? .283:.555)*smooth(2,9,speed)
   const yawMoment=(a*fy-b*fy1+roadMoment)/cfg.inertia
-  const stability=((pilot?3.83:2.47)+4.78*brake)*(1-.878*s.hand)*smooth(3,13,speed)
+  const stability=(3.83+4.78*brake)*(1-.878*s.hand)*smooth(3,13,speed)
   const yawSafe=clamp(grip/max(6,speed),.138,2.1)
   const counter=beta*stability*(1.62+smooth(.07,.184,abs(beta))*2.21)
-  const corrective=clamp((target-r)*stability+counter,-3.83,3.83)
+  const corrective=auto?clamp((target-r)*stability+counter,-3.83,3.83):0
   const spin=clamp((abs(r)-yawSafe*1.24)*5.58,0,6.6)*sign(r)
   const yawAcc=yawMoment+corrective-spin*(1-.63*s.hand)
-  const maxSpin=auto ? .32:.986
-  // Stability control arrests a developing spin before the car can face
-  // backwards in this road corridor, but leaves the driven axle free to slip.
-  const arrest=smooth(maxSpin*.561,maxSpin,abs(s.yaw))*smooth(.2,3,speed)
+  // Only the automatic driver may steer back towards the road heading.
+  const maxSpin=.32
+  const arrest=auto?smooth(maxSpin*.561,maxSpin,abs(s.yaw))*smooth(.2,3,speed):0
   let nextR=clamp(r+(yawAcc-sign(s.yaw)*arrest*14)*dt,-3.15,3.15)
   // Integrate momentum in the original frame, then rotate it into the
   // new body frame. An Euler approximation to the rotation added kinetic
@@ -387,11 +390,7 @@ export function stepChassis(s,input,dt){
   const rearSpeed=s.vel/cfg.radius*(1-.075*s.abs+.081*s.tcs)*(1-s.hand)
   s.frontWheel=(s.frontWheel+frontSpeed*dt)%TAU
   s.rearWheel=(s.rearWheel+rearSpeed*dt)%TAU
-  // Outside tyres travel farther on a turn. Trailer hubs keep freewheeling
-  // even when a locked drive axle stops, and reverse with signed road speed.
-  for(const w of ride.trailerWheels){
-    w.spin=(w.spin+(s.vel-s.rot*w.x)*dt/cfg.radius)%TAU
-  }
+  stepTrailer(s,dt)
   s.wheel=s.rearWheel
   const boost=max(lossF,lossR)
   s.abs=damp(s.abs,brake>.28&&speed>3?clamp(boost*2.6,0,1):0,23,dt)

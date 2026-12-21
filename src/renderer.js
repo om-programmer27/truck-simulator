@@ -7,7 +7,7 @@ import {orbitCamera} from './orbit.js'
 import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
-import {loadTruckGLTF} from './truck-model.js'
+import {loadTruckGLTF,poseTrailer} from './truck-model.js'
 import {createTruckCockpit} from './truck-cockpit.js'
 import {habitatData,Nature} from './nature.js'
 import {loadCrinale} from './crinale.js'
@@ -211,6 +211,7 @@ export class Renderer {
   async changeCar(id,tint=lineup[id].tint){
     this.crashes?.reset()
     this.cockpit.reset()
+    this.car?.trailer?.removeFromParent()
     this.car?.removeFromParent()
     let car=this.garage.get(id)
     if(!car){
@@ -321,6 +322,7 @@ export class Renderer {
     const baseLight=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     const light=s.highBeam?Math.max(1.85,baseLight+1.15):baseLight
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
+    poseTrailer(this.car,s,this.scene)
     this.car.updateTruckLights?.(s)
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)

@@ -18,15 +18,21 @@ Press **W** to set off. Browser audio starts with an input. Press **Esc** for **
 | S / ↓ | Brake and reverse |
 | A D / ← → | Steer |
 | Space | Handbrake |
-| Z / X | Shift down / up with Paddles selected |
+| Z / X | Shift down / up in Manual mode |
 | C | Cycle chase, wide, hood, bumper and driver views |
 | Q / E / B | Look left, right or behind |
 | R | Recover and repair |
-| V | Engage or disengage cruise in free drive |
+| T | Stop and uncouple the trailer. Reverse slowly until TRAILER shows COUPLE, then press T to lock the kingpin. |
+| U | Switch between low and high gearbox ranges |
+| P | Toggle Autopilot in free drive. Steering, throttle or braking returns control to you. |
 | M / N | Toggle sound / change music |
 | H / F | Toggle instruments / fullscreen |
-| P | Open or close Photo mode |
+| V | Open or close Photo mode |
 | Esc | Pause or go back |
+
+Once you’re driving forward, **Z** or **X** engages Manual. You can also select Manual under **Settings → Transmission**. In exterior views, the H-pattern above the speedometer shows the knob moving through neutral into gates 1–6 or reverse. Press **U** to switch ranges. High uses the same six gates for gears 7–12, so **3H** means ninth gear.
+
+Cycle to the cab with **C** to see the dashboard lever and its moving range switch. The H-pattern stays hidden in the cab and in Auto. In Auto the lever moves between Drive, Neutral and Reverse and stays in Drive through forward gear changes.
 
 A standard gamepad uses the left stick for steering, triggers for braking and acceleration, the right stick for looking around, the bottom face button for the handbrake and the top face button for the camera. The two bumpers shift gears with Paddles enabled. On a touch screen, drag the steering wheel horizontally while pressing the accelerator with the other thumb. You can slide from the accelerator onto the brake without lifting. **Settings → Touch** switches between thumb steering and two buttons, swaps the pedal side and adjusts steering travel, size and visibility. Landscape orientation leaves more room for the road.
 

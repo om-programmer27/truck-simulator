@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {Scene,Vector3} from 'three'
+import {Motor} from '../src/motor.js'
+import {Renderer} from '../src/renderer.js'
+import {LightRig} from '../src/light.js'
+import {loadTruckGLTF} from '../src/truck-model.js'
 import {Drive,TICK} from '../src/drive.js'
 import {setup,stepChassis} from '../src/chassis.js'
 import {sampleRide} from '../src/ride.js'
 import {bank,grade,roadPoint} from '../src/route.js'
+import {canCouple,stepTrailer} from '../src/trailer.js'
 import {TRUCK} from '../src/truck-spec.js'
 
 function close(a,b){
@@ -56,11 +63,118 @@ test('Trailer spin follows signed contact speed, independent of drive axle lock'
     stepChassis(s,{hand:1},TICK)
     close(s.rearWheel,0)
     assert.equal(Math.sign(s.frontWheel),Math.sign(speed))
+    const [left,right]=s.ride.trailerWheels
+    const hitchSide=s.sideVel-s.rot*TRUCK.rear
+    const tandem=(TRUCK.trailerAxles[0]+TRUCK.trailerAxles[1])/2
+    const mid=(s.rot-hitchSide/(tandem-TRUCK.rear))*TICK/2
+    const forward=s.vel*Math.cos(mid)-hitchSide*Math.sin(mid)
+    close((left.spin-right.spin)*TRUCK.radius,s.trailer.rate*2*TRUCK.rearOffset*TICK)
     for(const w of s.ride.trailerWheels){
-      close(w.spin*TRUCK.radius,(s.vel-s.rot*w.x)*TICK)
+      close(w.spin*TRUCK.radius,(forward-s.trailer.rate*w.x)*TICK)
       assert.equal(Math.sign(w.spin),Math.sign(speed))
     }
     s.reset()
     assert.ok(s.ride.trailerWheels.every(w=>w.spin===0))
   }
+})
+
+test('Fifth wheel tracks a turn, straightens forward and limits a reverse jackknife',()=>{
+  const s=new Drive()
+  s.trafficEnabled=false
+  s.reset(100)
+  s.vel=6
+  for(let i=0;i<81;i++)s.tick({turn:.72})
+  assert(s.trailer.angle>.1&&s.trailer.angle<s.yaw)
+  const wheel=s.ride.trailerWheels[0]
+  const straight=s.l+wheel.x*Math.cos(s.yaw)-wheel.z*Math.sin(s.yaw)
+  assert(wheel.l>straight+.25)
+  s.rot=s.sideVel=0
+  s.vel=6
+  for(let i=0;i<120;i++)stepTrailer(s,TICK)
+  assert(s.trailer.angle>0&&s.trailer.angle<.04)
+  for(const sign of [-1,1]){
+    s.vel=-4
+    s.trailer.angle=sign*.3
+    for(let i=0;i<240;i++)stepTrailer(s,TICK)
+    close(s.trailer.angle,sign*TRUCK.maxArticulation)
+  }
+})
+
+test('A parked trailer stays fixed through drive-away, reverse and coupling',()=>{
+  const latch=[]
+  const s=new Drive((type,value)=>{if(type==='trailer')latch.push(value)})
+  s.trafficEnabled=false
+  s.reset(100)
+  s.vel=3
+  assert(s.toggleTrailer())
+  assert(s.trailer.attached)
+  s.vel=0
+  s.toggleTrailer()
+  const snapshot=structuredClone(s.trailer.parked)
+  assert(canCouple(s))
+  s.l+=.6
+  assert(!canCouple(s))
+  s.l-=.6
+  for(let i=0;i<280;i++)s.tick({throttle:1})
+  assert(s.d>110)
+  assert.deepEqual(s.ride.trailerWheels,snapshot.wheels)
+  assert.deepEqual(s.trailer.parked.position.toArray(),Object.values(snapshot.position))
+  assert(!canCouple(s))
+  for(let i=0;i<1000;i++)s.tick({brake:1})
+  assert.equal(s.gear,-1)
+  assert(canCouple(s))
+  assert.equal(s.vel,0)
+  assert.deepEqual(s.ride.trailerWheels,snapshot.wheels)
+  s.toggleTrailer()
+  assert(s.trailer.attached)
+  assert.deepEqual(latch,[false,true])
+  s.toggleTrailer()
+  s.recover()
+  assert(!s.trailer.attached)
+  s.reset()
+  assert(s.trailer.attached)
+})
+
+test('Truck.glb pivots the box and tandem at the plate and parks them independently',async()=>{
+  const glb=await readFile(new URL('../public/Truck.glb',import.meta.url))
+  const url=URL.createObjectURL(new Blob([glb]))
+  const shim=!globalThis.ProgressEvent
+  if(shim)globalThis.ProgressEvent=class {}
+  let data
+  try{data=await loadTruckGLTF(url)}
+  finally{
+    URL.revokeObjectURL(url)
+    if(shim)delete globalThis.ProgressEvent
+  }
+  const s=new Drive(),scene=new Scene(),u=new LightRig({}).u
+  const car=new Motor({...data,id:0},u,'',0)
+  scene.add(car)
+  const draw=()=>Renderer.prototype.updateCar.call({scene,u,car},s)
+  const hub=()=>car.rims[4].getWorldPosition(new Vector3())
+  s.reset(1380)
+  draw()
+  const pin=car.trailer.position.clone(),initial=hub()
+  close(pin.z,TRUCK.rear)
+  close(pin.y,TRUCK.fifthWheelHeight)
+  assert(car.trailer.getObjectByName('Insulated_box__|__main_panels'))
+  assert(!car.shell.getObjectByName('Insulated_box__|__main_panels'))
+  s.trailer.angle=.27
+  draw()
+  const turned=hub()
+  assert(turned.distanceTo(initial)>.7)
+  close(car.trailer.position.distanceTo(pin),0)
+  s.toggleTrailer()
+  draw()
+  assert.equal(car.trailer.parent,scene)
+  assert.equal(car.landingGear.position.y,0)
+  close(hub().distanceTo(turned),0)
+  s.d+=20
+  draw()
+  close(hub().distanceTo(turned),0)
+  s.d-=20
+  s.toggleTrailer()
+  draw()
+  assert.equal(car.trailer.parent,car)
+  assert(car.landingGear.position.y>.4)
+  close(hub().distanceTo(turned),0)
 })

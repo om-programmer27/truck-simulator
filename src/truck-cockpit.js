@@ -1,3 +1,4 @@
+import {selectorPose} from './shifter.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -152,14 +153,14 @@ function steering(root,material){
   stalkL.box(silver,.006,.039,.043,-.241,0,0)
   const indicator=stalkL.build()
   indicator.position.z=-.107
-  const stalk=fittings(column,material,'Range selector')
+  const stalk=fittings(column,material,'Retarder stalk')
   stalk.box(graphite,.274,.023,.023,.139,0,0,.006)
   stalk.box(resin,.099,.043,.046,.253,0,0,.013)
   stalk.box(silver,.008,.045,.047,.245,0,0,.003)
   stalk.box(amber,.014,.004,.002,.278,0,.024)
-  const selector=stalk.build()
-  selector.position.z=-.099
-  return {rim,selector,indicator}
+  const retarder=stalk.build()
+  retarder.position.z=-.099
+  return {rim,retarder,indicator}
 }
 
 function vent(box,x,y,z,w=.094){
@@ -236,6 +237,67 @@ function dashboard(root,material,displays){
     stack.box(amber,.006,.018,.002,.134*j,-.227,.06)
   }
   stack.build()
+}
+
+// Driver-facing I-Shift pod on the inboard edge of the passenger dash.
+// The lower gaiter stays on the console. Its collar pivots with the shaft.
+function gearSelector(root,material,displays){
+  const pod=group(root,.354,2.082,-2.843,0,-.84)
+  pod.name='I-Shift mount'
+  const base=fittings(pod,material,'I-Shift console')
+  base.box(charcoal,.253,.29,.248,0,-.117,-.019,.034)
+  base.box(graphite,.244,.034,.234,0,.017,-.012,.016)
+  base.box(silver,.214,.012,.20,0,.036,0,.006)
+  base.box(rubber,.204,.015,.19,0,.04,0,.007)
+  for(let i=0;i<3;i++){
+    base.box(leather,.178-i*.026,.016,.168-i*.024,0,.054+i*.011,0,.007)
+  }
+  base.box(graphite,.10,.034,.011,0,-.02,.106,.005)
+  base.box(blue,.093,.027,.012,0,-.02,.108,.004)
+  base.box(chrome,.058,.002,.002,0,-.02,.115)
+  base.build()
+
+  const arm=group(pod,0,.078,0)
+  arm.name='I-Shift lever'
+  const shaft=fittings(arm,material,'Selector stem')
+  shaft.box(leather,.102,.038,.092,0,.004,0,.018)
+  shaft.box(graphite,.053,.137,.046,0,.05,0,.012)
+  shaft.box(silver,.038,.112,.012,0,.05,.02,.005)
+  shaft.box(rubber,.066,.06,.061,0,.102,0,.013)
+  shaft.box(chrome,.071,.01,.065,0,.114,0,.005)
+  shaft.build()
+
+  // Cant the grip back toward the driver's eye so the readout remains
+  // legible with the lever pulled into the rear row.
+  const head=group(arm,0,.116,0,-.26)
+  const lever=fittings(head,material,'Selector grip')
+  lever.box(leather,.119,.128,.101,0,.060,0,.031)
+  lever.box(graphite,.121,.096,.087,0,.069,.009,.024)
+  lever.box(chrome,.11,.083,.037,0,.074,.039,.017)
+  lever.box(resin,.103,.076,.037,0,.074,.042,.015)
+  lever.box(rubber,.093,.062,.016,0,.074,.054,.007)
+  lever.box(rubber,.032,.084,.033,-.059,.056,.032,.009)
+  lever.box(graphite,.022,.071,.005,-.061,.056,.049,.002)
+  lever.box(silver,.006,.046,.005,.05,.066,.052,.002)
+  lever.build()
+  const face=panel(head,displays.selector,.081,.051,.063)
+  face.position.y=.074
+  const faceCenter=face.position.clone().applyQuaternion(head.quaternion).add(head.position)
+  const thumb=fittings(head,material,'High / low thumb switch')
+  thumb.box(trim,.032,.032,.024,0,0,0,.006)
+  for(let i=-1;i<=1;i++)thumb.box(i?silver:amber,.025,i?.003:.005,.004,0,i*.008,.012)
+  const splitter=thumb.build()
+  const grip=new T.Vector3()
+  return {grip,update(s){
+    const p=selectorPose(s)
+    arm.rotation.set(.36*p.y,0,-.245*p.x,'ZXY')
+    splitter.position.set(-.061,.038+.036*p.split,.052)
+    const range=p.manual&&Number(p.active)>0?(p.split>=.5?'H':'L'):''
+    displays.showGate(p.active+range)
+    // Photo mode focuses the moving grip in cabin-local coordinates.
+    grip.copy(faceCenter).applyQuaternion(arm.quaternion).add(arm.position)
+      .applyQuaternion(pod.quaternion).add(pod.position)
+  }}
 }
 
 function surround(root,material){
@@ -400,7 +462,8 @@ export function createTruckCockpit(u,wipers){
   root.visible=false
   const material=cabinMaterial(u)
   const displays=createTruckDisplays()
-  const {rim,selector,indicator}=steering(root,material)
+  const {rim,retarder,indicator}=steering(root,material)
+  const shifter=gearSelector(root,material,displays)
   dashboard(root,material,displays)
   surround(root,material)
   const cabFrame={value:new T.Matrix3()}
@@ -419,9 +482,8 @@ export function createTruckCockpit(u,wipers){
     rim.rotation.z=-18.6*(s.steer||0)
     const dt=(s.time??0)-lastTime
     const follow=lastTime<0||dt<0?1:1-Math.exp(-dt*14)
-    const shift=s.shift>0&&s.shiftLength?Math.sin(PI*s.shift/s.shiftLength):0
-    const target=(s.gear<0?.16:s.range?-.12:-.045)+shift*(s.downshift?-.096:.096)
-    selector.rotation.z+=(target-selector.rotation.z)*follow
+    shifter.update(s)
+    retarder.rotation.z+=((s.retarder||0)*-.064-retarder.rotation.z)*follow
     indicator.rotation.z+=((s.signalLeft?.12:s.signalRight?-.12:0)-indicator.rotation.z)*follow
     lastTime=s.time??0
     rain(s)
@@ -440,8 +502,10 @@ export function createTruckCockpit(u,wipers){
       const sway=clamp(s.ay||0,-12,12)*.0013
       const bob=clamp((s.shake||0)*.3-(s.heave||0)*.17,-.016,.016)
       cam.position.set(driverX-sway,eyeY+bob,eyeZ+clamp(s.ax||0,-12,12)*.001)
-      cam.fov=70+clamp(1.5-cam.aspect,0,1)*10
-      const yaw=.134+turn*.36+clamp(.22*bend,-.05,.05)+glance*.84
+      // Keep the driver-facing controls in view on narrower displays.
+      const narrow=clamp((1.72-cam.aspect)/.39,0,1)
+      cam.fov=70+Math.max(8*narrow,clamp(1.5-cam.aspect,0,1)*10)
+      const yaw=.134+.075*narrow+turn*.36+clamp(.22*bend,-.05,.05)+glance*.84
       // Counter a fraction of the cab's pitch and roll as the seat settles.
       look.set(-.17-(s.pitch||0)*.61-.04*Math.abs(glance),-yaw,-.68*(s.roll||0))
     }
@@ -452,10 +516,8 @@ export function createTruckCockpit(u,wipers){
     u.eyePos.value.copy(cam.position)
   }
   const column=rim.parent
-  const grip=new T.Vector3(.253,0,selector.position.z)
-  grip.applyQuaternion(column.quaternion).add(column.position)
   const api={
-    root,update,imperial:false,pivot:column.position,selector:grip,
+    root,update,imperial:false,pivot:column.position,selector:shifter.grip,
     reset(){lastTime=-1}
   }
   return api

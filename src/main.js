@@ -1,3 +1,4 @@
+import {selectorMoving,selectorPose} from './shifter.js'
 import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
@@ -162,7 +163,7 @@ export class Strada {
       g.draw(s,0,orb)
       for(let i=1;i<Math.min(8,Number(params.get('samples')));i++)g.refine(s,i)
       this.hud.nextMap=0
-      if(!this.hud.root.hidden)this.hud.update(s,performance.now(),0)
+      if(!this.hud.root.hidden)this.hud.update(s,performance.now(),0,!g.cockpit.root.visible)
     }
     window.show()
   }
@@ -322,6 +323,10 @@ export class Strada {
         this.hud.toast('Manual 12-speed engaged',1.6)
       }
     }
+    if(name==='trailer'){
+      const warning=s.toggleTrailer()
+      if(warning)this.hud.toast(warning,2.5)
+    }
     if(name==='range'){
       const hi=s.toggleRange()
       if(hi!==false)this.hud.toast(hi?'Range splitter · HIGH (7–12)':'Range splitter · LOW (1–6)',1.5)
@@ -361,8 +366,8 @@ export class Strada {
     if(name==='hornOn')s.setHorn(true)
     if(name==='hornOff')s.setHorn(false)
     if(name==='pilot'){
-      if(s.competing)this.hud.toast('Cruise is off during races')
-      else if(s.racing)this.hud.toast('Cruise is off during time trials')
+      if(s.competing)this.hud.toast('Autopilot is off during races')
+      else if(s.racing)this.hud.toast('Autopilot is off during time trials')
       else s.toggleCruise()
     }
     if(name==='camera'){
@@ -401,13 +406,17 @@ export class Strada {
       g.force=true
       hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
     }
+    if(type==='trailer')hud.toast(data?'Trailer coupled \u00b7 Landing gear raised':'Trailer parked \u00b7 Brakes locked',2)
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
     if(type==='rangeShift')this.audio.cue('rangeShift',data)
     if(type==='airRelease')this.audio.cue('airRelease',data)
     if(type==='signalClick')this.audio.cue('signalClick',data)
     if(type==='switchClick')this.audio.cue('switchClick',data)
     if(type==='horn')this.audio.cue('horn',data)
-    if(type==='pilot')this.audio.cue(data?'confirm':'back')
+    if(type==='pilot'){
+      this.audio.cue(data?'confirm':'back')
+      hud.toast(data?'Autopilot ON':'Autopilot OFF \u00b7 Manual control',1.6)
+    }
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
     if(type==='finish'){
       if(s.pair){this.menu.show('duoFinish');return}
@@ -462,6 +471,7 @@ export class Strada {
       !s.wiperMode&&!s.wiperPhase&&!s.signalLeft&&!s.signalRight&&!s.hazards&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
     const still=!!this.menu.page||parked||this.duo.locked
+    if(parked&&!this.menu.page&&selectorMoving(s))this.invalidate()
     if(this.still!==still){
       this.still=still
       this.dirty=true
@@ -489,15 +499,8 @@ export class Strada {
       if(active)this.measure(now,(now-this.lastDraw)*.001)
       else{this.fps=0;this.resetStats()}
       this.audio.update(s)
-      if(!this.hud.root.hidden){
-        if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
-        this.hud.update(s,now,this.fps)
-      }
     }else{
-      if(!this.menu.page&&this.dirty){
-        this.audio.update(s)
-        if(!this.hud.root.hidden)this.hud.update(s,now,0)
-      }
+      if(!this.menu.page&&this.dirty)this.audio.update(s)
       this.hud.expire(now)
       if(!this.dirty){
         if(this.samples<stillSamples(this.menu.page==='photo'?this.menu.orbit:null))g.refine(s,this.samples++)
@@ -510,6 +513,15 @@ export class Strada {
     const measure=!still&&this.prefs.dynamic&&this.workTimer.begin()
     try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still)}
     finally{if(measure)this.workTimer.end()}
+    if(!this.menu.page){
+      // Camera overrides (rear look, impact cutaway) resolve during draw.
+      // The cab samples its lever there, even with the instruments switched off.
+      const exterior=!g.cockpit.root.visible
+      if(!this.hud.root.hidden){
+        if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
+        this.hud.update(s,now,still?0:this.fps,exterior)
+      }else if(exterior)selectorPose(s,true)
+    }
   }
 }
 
