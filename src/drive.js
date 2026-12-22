@@ -1,4 +1,5 @@
 import {newTrailer,toggleTrailer} from './trailer.js'
+import {AUTO,senseRain,wiperLabels} from './truck-systems.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
@@ -39,6 +40,7 @@ export class Drive {
     this.wetness=1
     this.weather=null
     this.rain=0
+    this.wiperSetting=AUTO
     // Optional CPU sampler shared with the wheel spray and sound. Takes
     // (lateral metres, distance metres), returns a 0..1 standing water mask.
     this.sampleWater=null
@@ -77,6 +79,8 @@ export class Drive {
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
+    this.wiperHold=this.autoWiper=this.wiperPhase=this.wiperSweep=0
+    senseRain(this,0)
     resetTraffic(this,d)
     this.select(this.carId)
     this.updateTraffic(0)
@@ -173,6 +177,11 @@ export class Drive {
     this.event('switchClick',this.diffLock)
     return this.diffLock
   }
+  toggleLowBeam(){
+    this.manualLowBeam=!this.manualLowBeam
+    this.event('switchClick',this.manualLowBeam)
+    return this.manualLowBeam
+  }
   toggleHighBeam(){
     this.highBeam=!this.highBeam
     this.event('switchClick',this.highBeam)
@@ -203,9 +212,10 @@ export class Drive {
     return this.hazards
   }
   cycleWipers(){
-    this.wiperMode=((this.wiperMode||0)+1)%4
+    this.wiperSetting=(this.wiperSetting+1)%wiperLabels.length
+    senseRain(this,0)
     this.event('switchClick',this.wiperMode>0)
-    return this.wiperMode
+    return this.wiperSetting
   }
   setHorn(on){
     const next=!!on
@@ -287,6 +297,7 @@ export class Drive {
     }
     // Advance at the fixed physics rate, including the final parking stroke.
     // Switching cameras or accumulating still samples must never reset a sweep.
+    senseRain(this,dt)
     this.wiperPhase=advanceWiper(this.wiperPhase,this.time,this.time+dt,this.rain,this.wiperMode)
     this.wiperSweep=(1-Math.cos(this.wiperPhase*Math.PI*2))*.5
     const active=control.throttle||control.brake||control.hand||abs(control.turn)>.12
@@ -320,7 +331,7 @@ export class Drive {
       stepChassis(this,control,h)
       this.updateTraffic(h)
       for(const other of this.nearby){
-        if(abs(other.d-this.d)>5.49)break
+        if(abs(other.d-this.d)>8)break
         if(!other.finished&&(!other.remote||this.pair?.solid))vehicleContact(this,other)
       }
       barrierContact(this)

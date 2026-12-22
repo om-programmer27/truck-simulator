@@ -1,4 +1,4 @@
-import {variantAt,localTint} from './fleet.js'
+import {roadTypes,roadType,roadPaint} from './fleet.js'
 import {resetRace,stepRace} from './race.js'
 import {paint,trafficSpecs} from './motor.js'
 import {setup,damp} from './chassis.js'
@@ -10,11 +10,12 @@ const ahead=984,behind=660
 const MIN_LANE=1.866
 
 function createCar(rng,d,dir){
-  const id=Math.floor(rng()*3)
-  const speed=15.71+rng()*7.45
-  const variant=variantAt(id,d,dir)
+  // Four everyday bodies and one heavier commercial slot, equally likely.
+  const type=roadTypes[Math.floor(rng()*roadTypes.length)]
+  const {id,variant}=type
+  const speed=type.heavy?12.5+rng()*4.4:15.5+rng()*6.8
   return {
-    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
+    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:roadPaint(type,rng()),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
     wrecked:false,sideVel:0,yaw:0,rot:dir*speed*curve(d),steer:0,roll:0,pitch:0,
     engineDamage:0,tyreDamage:[0,0,0,0],
@@ -102,9 +103,10 @@ function plan(s){
     if(!t.active||t.wrecked)continue
     const direction=t.sign
     const radius=abs(curve(t.d+direction*22))
-    const gentle=sqrt(6.78/max(.001,radius))
-    const variation=2.12*sin(t.phase+t.d*.00631)
-    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?16.9:26.7)
+    const heavy=roadType(t)?.heavy
+    const gentle=sqrt((heavy?2.45:3.65)/max(.001,radius))
+    const variation=(heavy ? .65 : 1.32)*sin(t.phase+t.d*.00631)
+    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?(heavy?12.6:14.4):24)
     let lane=2.033+.103*sin(t.phase+t.d*.0231)
     for(const lead of list){
       if(lead===t||!lead.active)continue
@@ -112,7 +114,7 @@ function plan(s){
       if(gap<=0||gap>82)continue
       const dx=abs(t.l-lead.l)-abs(sin(lead.yaw))*1.56
       if(lead.sign===direction&&dx<2.32){
-        target=min(target,follow(gap,t.speed,lead.speed))
+        target=min(target,follow(gap-(heavy?5:0)-(roadType(lead)?.heavy?1.2:0),t.speed,lead.speed))
       }else if(dx<2.32){
         lane=2.792
         target=min(target,follow(gap,t.speed,0))
@@ -128,7 +130,7 @@ function plan(s){
     if(dp>0&&dp<83&&dx<2.69){
       lane=2.717
       if(direction===1||s.wrecked||s.vel<1.6){
-        target=min(target,follow(dp,t.speed,s.vel*direction))
+        target=min(target,follow(dp-(heavy?5:0),t.speed,s.vel*direction))
       }else if(dp<55){
         target=min(target,max(0,(dp-6.2)*.586))
       }
@@ -220,7 +222,7 @@ function moveCar(t,dt){
   const u=t.speed
   const k=curve(t.d)
   const ref=t.sign
-  const cfg=trafficSpecs[t.id]||setup[t.id]
+  const cfg=roadType(t)||trafficSpecs[t.id]||setup[t.id]
   if(t.wrecked||t.delay>0){
     t.delay=max(0,t.delay-dt)
     t.brake=1
@@ -239,7 +241,8 @@ function moveCar(t,dt){
     const lateral=atan2(steer,max(3,u))
     const recovering=abs(t.yaw)>.37||abs(t.sideVel)>1.72
     const want=recovering?min(t.targetSpeed,6.9):t.targetSpeed
-    const accel=clamp((want-u)*1.84,-9.6,3.94*(1-.454*(t.engineDamage||0)))
+    const available=(cfg.heavy?1.26:2.54)*(1-.454*(t.engineDamage||0))
+    const accel=clamp((want-u)*1.84,cfg.heavy?-6.8:-9.6,available)
     t.speed+=dt*accel
     t.throttle=damp(t.throttle,clamp(.17+accel*.225,0,1),12,dt)
     t.pitch=damp(t.pitch,clamp(accel*.0028,-.04,.024),9.2,dt)
@@ -295,7 +298,7 @@ export function updateTraffic(s,dt){
     const gap=t.d-s.d
     if(abs(gap)>462)continue
     for(const other of near){
-      if(abs(t.d-other.d)<5.5)vehicleContact(other,t,false)
+      if(abs(t.d-other.d)<7.2)vehicleContact(other,t,false)
     }
     if(!t.railPaint&&abs(t.l)>2.38)t.railPaint=paint(t.tint).toArray()
     barrierContact(t,false,s.rails)

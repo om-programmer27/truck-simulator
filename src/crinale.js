@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {binary} from './asset.js'
 import {sidePoint,LENGTH,clamp} from './route.js'
+import {biomeVertex} from './biomes.js'
 import {common} from './light.js'
 import {alpineSurface} from './alpine.js'
 
@@ -19,6 +20,7 @@ const step=(columns-1)*6
 // it into the permanent surface. At this distance tree crowns, not grass
 // blades, carry most of the contrast. All fields are fixed to the valley.
 export const highland=/*glsl*/`
+varying vec4 region;
 uniform sampler2D groves;
 uniform vec2 terrainReach;
 uniform float odometer;
@@ -33,20 +35,22 @@ vec3 highlandColour(vec3 p,vec3 n){
   pine=mix(pine,vec3(.376,.354,.153),.64*meadow);
   pine*=.363+.641*stand.r+.453*stand.b+.282*field.g;
   vec3 shale=vec3(.439,.43,.421)*(.281+fold.b*1.29);
-  vec3 cover=mix(pine,shale,escarpment);
-  float line=highPass(p);
+  pine*=1.+region.y*vec3(-.143,.032,-.108)+region.z*vec3(.426,.067,-.18);
+  vec3 cover=mix(pine,regionalStone(shale,region,fold.a),mix(escarpment,1.,region.x*.62));
+  float line=highPass(p,region);
   if(line>.045)cover=mix(cover,firn(fold.b,.66),snowDepth(p,n,line,fold.b,.053));
   float key=sat(dot(n,sun))*(.124+.819*smoothstep(.196,.819,field.g));
   return cover*(bounce*(.65+.37*n.y)+keyLight*(.084+key));
 }
 `
-const vertex=/*glsl*/`
+const vertex=biomeVertex+/*glsl*/`
   uniform vec2 terrainReach;
   uniform float odometer;
   varying vec3 P,N;
   varying float station;
   attribute float survey;
   void main(){
+    region=biomeWeights(survey);
     float along=survey-odometer;
     float fade=abs(along)/(along<0.?terrainReach.y:terrainReach.x);
     vec3 p=position;

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {asset} from './asset.js'
 import {TRUCK} from './truck-spec.js'
-import {makeTruckWipers} from './truck-wipers.js'
+import {makeTruckWipers,truckWiperLayout} from './truck-wipers.js'
 
 // Keep STRADA's paint, road probe, tunnel light and weather effects. The
 // exported meshes have named materials but no textures or animation rig.
@@ -16,21 +16,17 @@ const finishes=new Map([
   ['Reflective gold',25],['Tyre rubber',3],['Tyre shoulder',3]
 ])
 
-// The parked arms share a primitive with the seals. Separate triangles
-// inside the three mount envelopes, leaving the glass and its frame intact.
-function splitWipers(g,material,arms){
+// Remove the baked blades and mount triangles from the windshield only.
+// The polymer primitive also carries the seals around the pane.
+function removeBakedWipers(g,material){
   const p=g.attributes.position,idx=g.index.array
   const keep=[]
   const blades=material==='Recess'
   if(!blades&&material!=='Textured polymer')return
   for(let i=0;i<idx.length;i+=3){
     const a=idx[i],b=idx[i+1],c=idx[i+2]
-    const x=(p.getX(a)+p.getX(b)+p.getX(c))/3
     const mount=blades||[a,b,c].every(j=>Math.abs(p.getX(j))<1&&p.getY(j)<2.45)
-    if(mount){
-      const points=arms[x>.4?0:x>-.3?1:2]
-      for(const j of [a,b,c])points.push(p.getX(j),p.getY(j),p.getZ(j))
-    }else keep.push(a,b,c)
+    if(!mount)keep.push(a,b,c)
   }
   g.setIndex(keep)
 }
@@ -69,7 +65,7 @@ export async function loadTruckGLTF(url='./Truck.glb'){
   const world=new T.Matrix4().makeScale(-scale,scale,-scale).setPosition(0,.002,originZ)
   const trailer=new T.Group()
   trailer.name='Semitrailer body'
-  const arms=[[],[],[]],wheels=Array(8).fill(null)
+  const wheels=Array(8).fill(null)
   scene.updateMatrixWorld(true)
   for(const part of [...scene.children]){
     const name=part.userData.name||part.name
@@ -82,7 +78,7 @@ export async function loadTruckGLTF(url='./Truck.glb'){
     part.traverse(mesh=>{
       if(!mesh.isMesh)return
       const g=mesh.geometry,material=mesh.material.name
-      if(name.startsWith('Windshield'))splitWipers(g,material,arms)
+      if(name.startsWith('Windshield'))removeBakedWipers(g,material)
       if(!g.index.count){mesh.visible=false;return}
       let finish=finishes.get(material)
       if(finish==null)throw Error('Unmapped truck material: '+material)
@@ -134,14 +130,8 @@ export async function loadTruckGLTF(url='./Truck.glb'){
     const x=side*(axle?rearOffset:offset)
     wheels[2*axle+Number(side>0)]={part,x,z,axle}
   }
-  if(wheels.includes(null)||arms.some(a=>!a.length))throw Error('Incomplete wheel or wiper assemblies in '+url)
-  const wipers=arms.map((xyz,i)=>{
-    const pivot=new T.Vector3([.541667,-.166667,-.891667][i],2.26667,5.85).applyMatrix4(world)
-    const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    geometry.applyMatrix4(world).translate(-pivot.x,-pivot.y,-pivot.z)
-    return {geometry,pivot}
-  })
+  if(wheels.includes(null))throw Error('Incomplete wheel assemblies in '+url)
+  const wipers=truckWiperLayout()
   return {...TRUCK,frontRadius:radius,isTruck:true,lite:false,scene,trailer,wheels,wipers}
 }
 
@@ -204,7 +194,7 @@ export function attachTruck(motor){
   }
   const wipe=makeTruckWipers(shell,data.wipers)
   const beams=[-1,1].map(side=>{
-    const spot=new T.SpotLight(0xfff4df,135,38,.29,.54,2)
+    const spot=new T.SpotLight(0xfff4df,0,38,.29,.54,2)
     spot.name=side<0?'Left projector':'Right projector'
     spot.position.set(side*.978,1.042,-3.708)
     spot.target.position.set(side*1.32,0,-23)
@@ -218,7 +208,7 @@ export function attachTruck(motor){
     wipe(s.wiperSweep||0)
     signals.set(Number(!!s.signalLeftFlash),Number(!!s.signalRightFlash))
     for(const spot of beams){
-      spot.intensity=s.highBeam?460:135
+      spot.intensity=s.highBeam?460:135*params.lamps.value
       spot.distance=s.highBeam?76:38
       spot.angle=s.highBeam?.212:.29
       spot.target.position.z=s.highBeam?-51:-23

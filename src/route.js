@@ -1,3 +1,4 @@
+import {biomeWeights} from './biomes.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
@@ -136,13 +137,30 @@ export const creekHead=d=>altitude(d+1.538*Math.sin(.45*d)+.171*Math.sin(1.34*d)
 // Uneven banks left by the plough. Their height also controls the snow
 // coverage in the ground material. Keep the kerbs and bridge joints clear.
 export function drift(d,l){
-  if(d<16732||d>18344)return 0
+  if(d<5516||d>5860)return 0
   const width=Math.abs(l)
   if(width<4.53||width>8.38)return 0
   const verge=smooth(4.53,5.25,width)*(1-smooth(5.41,8.38,width))
-  const line=smooth(16732,16926,d)*(1-smooth(17980,18344,d))*(1-blend(d,bridges,35))
+  const line=smooth(5516,5610,d)*(1-smooth(5740,5860,d))*(1-blend(d,bridges,35))
   const pile=noise(d*.056,Math.sign(l)*8+.047*width)+.313*noise(d*.311,l*.651)
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
+}
+// Above the surveyed shoulders raise granite ridges or cut benches into
+// the hillside. Both the worker and distant mesh use this same profile.
+const slopeWeights={}
+function ridge(d,l,y){
+  if(l<=32)return y
+  const {alpine,valley}=biomeWeights(d,slopeWeights)
+  if(alpine){
+    const peak=166+71*noise(d/181,l/93)+32*noise(d/55,l/38)+13*noise(d/12,l/16)
+    y+=alpine*smooth(32,142,l)*peak
+  }
+  if(valley){
+    const shelf=altitude(d)+24+6*noise(d/110,7)+2*noise(d/28,l/43)
+    const benches=11*smooth(41,46.6,l)+14*smooth(59.7,66,l)+18*smooth(88,97,l)+25*smooth(121,135,l)
+    y=mix(y,shelf+benches,valley*smooth(32,41,l)*(1-smooth(135,250,l)))
+  }
+  return y
 }
 export function terrainHeight(d,l){
   if(l< -32){
@@ -225,7 +243,7 @@ export function terrainHeight(d,l){
     const p=sidePoint(d,l)
     const n=noise(p.x*.006,p.z*.006)
     const far=altitude(d)+10+Math.min(126,l*.433)*(.68+.56*n)+noise(d*.019,l*.052)*6
-    final=mix(final,far,smooth(25,84,l))
+    final=ridge(d,l,mix(final,far,smooth(25,84,l)))
   }
   if(l< -29)final-=(-(l+29)/54)*Math.max(0,final+5)*.81
   return final

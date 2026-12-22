@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {biomeVertex} from './biomes.js'
 import {highland} from './crinale.js'
 import {alpineSurface} from './alpine.js'
 import {streamFrag,ripple} from './creek-shaders.js'
@@ -6,7 +7,7 @@ import {common} from './light.js'
 import {soilGLSL} from './soil-view.js'
 import {forestGLSL} from './bosco.js'
 
-const worldVertex=ripple+/*glsl*/`
+const worldVertex=biomeVertex+ripple+/*glsl*/`
 invariant gl_Position;
 varying vec3 P,N;
 varying vec2 coord;
@@ -26,6 +27,7 @@ void main(){
   #endif
   N=normal;
   coord=uv;
+  region=biomeWeights(uv.y);
   paint=tone;
   // Subtract the eye before projection. Combining the projection and view
   // matrices first loses millimetres of precision at the far end of the pass.
@@ -63,7 +65,7 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
   float fall=exp(-abs(q.y+2.25)*1.46);
   float streak=exp(-abs(q.y+2.644)*.596-rr*rr*23.42);
   vec3 tail=vec3(1.,.049,.021)*(fall*exp(-rr*rr*4.)+.39*streak)*(.187+.591*brake);
-  vec3 head=vec3(1.,.943,.788)*(.088+.56*lamps);
+  vec3 head=vec3(1.,.943,.788)*(.648*lamps);
   float cone=smoothstep(1.1,3.8,q.y)*(1.-smoothstep(5.,34.,q.y))*exp(-rr*rr/(.27+q.y*q.y*.037));
   // Light from the far lamp fades into each cone as the beams overlap.
   float overlap=.215+.134*max(0.,q.y);
@@ -197,7 +199,7 @@ void main(){
   base*=1.-.15*seal;
   float occlusion=1.-.44*smoothstep(3.96,4.588,lane)-.109*shoulder;
   float ao;
-  vec3 artificial=localLight(P,playerPos,playerDir,brakePower,max(inside,lampsOn),grain,lampOutput[0],ao);
+  vec3 artificial=localLight(P,playerPos,playerDir,brakePower,lampsOn,grain,lampOutput[0],ao);
   if(crashLight.w>0.){
     vec3 q=crashLight.xyz-P;
     artificial+=vec3(1.,.317,.059)*crashLight.w*.63/(.31+dot(q,q));
@@ -207,7 +209,7 @@ void main(){
     vec3 dp=car.xyz-P;
     if(dot(dp,dp)<1089.){
       float a;
-      artificial+=localLight(P,car.xyz,axes[i],car.w,max(inside,lampsOn),grain,lampOutput[i+1],a);
+      artificial+=localLight(P,car.xyz,axes[i],car.w,max(inside,max(dusk*.62,rainCloud*.895)),grain,lampOutput[i+1],a);
       ao*=a;
     }
   }
@@ -268,11 +270,11 @@ uniform vec2 canopySample;
 void main(){
   if(P.y<.3)discard;
   vec3 n=normalize(N);
-  float alpine=highPass(P);
+  float alpine=highPass(P,region);
   if(passId>.5){
     vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y));
     float small=texture2D(fields,P.xz*.17).r;
-    hill*=.83+.294*small;
+    hill=regionalStone(hill,region,small)*(.83+.294*small);
     if(alpine>.04)hill=mix(hill,firn(small,.52),snowDepth(P,n,alpine,small,paint.r));
     hill*=ambientLight(n,P)+keyLight*(.079+sat(dot(n,sun)))*surfaceLight(P,n);
     gl_FragColor=vec4(aerial(hill,P),1.);
@@ -317,7 +319,8 @@ void main(){
   float band=abs(large.a-.51+.11*(stone.b-.51)+.17*(rock.a-.5));
   float strata=(1.-smoothstep(.013,.029+fwidth(band),band))*wall;
   float dampStone=damp*(.32+.46*ravine+.19*wall);
-  float shelf=n.y+.32*(stone.a-.5)+.47*(large.r-.5)+.31*(rock.a-.5)+.12*forest;
+  float woods=region.y;
+  float shelf=n.y+.32*(stone.a-.5)+.47*(large.r-.5)+.31*(rock.a-.5)+.12*woods;
   // Swales, pockets between strata and disaggregated granite. A few
   // broad mats of fine liverwort break the large, bare incline below a cut.
   vec2 growthUV=vert*vec2(.082,.126)+vec2(.063,.126)*(seam.ra-.5);
@@ -330,7 +333,7 @@ void main(){
   vec3 grass=mix(vec3(.107,.117,.037),vec3(.287,.327,.105),sat(stone.a+large.r*.6-.33));
   grass+=.335*detail+.206*fine;
   // Shallow hollows trap copper leaf litter, patches of scree and pine duff.
-  float litter=smoothstep(.41,.736,large.b*.601+rock.a*.399+.34*fine)*forest;
+  float litter=smoothstep(.41,.736,large.b*.601+rock.a*.399+.34*fine)*woods;
   grass=mix(grass,vec3(.247,.17,.092)+.41*detail+.29*fine,litter*.74);
   vec3 sand=vec3(.287,.253,.209)+detail*.275+fine*.38;
   vec3 granite=mix(vec3(.192,.211,.228),vec3(.571,.492,.398),exposed);
@@ -340,8 +343,11 @@ void main(){
   granite=mix(granite,calcite,wall*smoothstep(.469,.733,matNoise.r+.147*detail)*.679);
   vec3 velvet=mix(vec3(.143,.153,.045),vec3(.371,.398,.149),sat(.117+.69*rock.a+.211*large.b));
   granite=mix(granite,velvet*(.829+.411*stone.b+.47*detail+.54*fine),colony*.792);
-  granite=mix(granite,grass,moss*(.204+.401*forest+.158*ravine));
-  grass=mix(grass,grass*vec3(1.12,.94,.82),alpine);
+  granite=mix(granite,grass,moss*(.204+.401*woods+.158*ravine));
+  granite=regionalStone(granite,region,seam.b);
+  grass*=1.+region.z*vec3(.583,.11,-.19)+region.w*vec3(.24,.154,-.04);
+  sand=regionalStone(sand,region,large.g);
+  m*=1.-.61*region.x-.24*region.z;
   float talus=smoothstep(.528,.79,large.g*.39+flint.a*.253+rock.a*.357+.197*(1.-edge));
   float lip=(1.-smoothstep(5.2,8.4,abs(coord.x)))*(1.-wall);
   vec3 col=mix(sand,mix(granite,grass,m),edge);
@@ -350,11 +356,11 @@ void main(){
   // mineral fragments, moss and fractured rock at each actual boundary.
   float crease=sat(imprint.z+(stone.a-.5)*.51*imprint.z);
   float concavity=imprint.y*(.793+.312*rock.a+.238*(seam.r-.532));
-  float green=forest*.57+.353*moss+.149*damp+.153*channel+.092*(1.-alpine)+.33*colony;
+  float green=woods*.57+.353*moss+.149*damp+.153*channel+.092*(1.-alpine)+.33*colony;
   vec3 shale=mossAndGravel(vec3(.172,.156,.121),vec3(.328,.302,.273),P,rock.b,stone.b,
                            .581+.35*(stone.a-.5),green);
   col=mix(col,shale,crease*.865*(1.-.7*alpine));
-  float mulch=concavity*(1.-crease)*forest;
+  float mulch=concavity*(1.-crease)*woods;
   col=mix(col,vec3(.191,.126,.062)*(.52+flint.b),mulch*.481);
   col*=1.-dampStone*(.217-.099*m);
   float sh=surfaceLight(P,n);
@@ -362,7 +368,7 @@ void main(){
   vec3 micro=vec3(rock.r-.5,stone.g-.5,stone.r-.5);
   micro.xz+=(flint.rg-.5)*nearRock*.277;
   micro.y+=strata*.143-channel*.086;
-  float duffAmount=sat(forest*(.417+.52*m+.291*litter)+.307*moss-.391*crease-.257*wall+.566*colony);
+  float duffAmount=sat(woods*(.417+.52*m+.291*litter)+.307*moss-.391*crease-.257*wall+.566*colony);
   float weight=(1.-smoothstep(10.,27.,dist))*(.943-.197*m)*(1.-.625*wall);
   duff(col,micro,P,n,r,large,seam,dist,duffAmount,weight);
   col=mix(col,firn(rock.b,sh),snow);
@@ -433,6 +439,16 @@ void main(){
     float dark=1.-smoothstep(.014,.019+aa2,r);
     c*=1.-.586*dark;
     c+=bounce*(1.-smoothstep(.006,.011+aa2,r))*(.63+clamp(bolt.y*51.,-.52,.46));
+  }else if(coord.x< -30000.){
+    float h=coord.y;
+    float row=floor(h/.213);
+    vec2 block=vec2((-coord.x-32000.)*1.67+.5*mod(row,2.),h/.213);
+    vec2 gap=abs(fract(block+.5)-.5);
+    vec2 width=fwidth(block);
+    vec2 joint=smoothstep(vec2(.009,.025),vec2(.026,.064)+width,gap);
+    float speckle=texture2D(schist,uv*.71).b;
+    float course=mix(.55,1.,joint.x*joint.y);
+    c*=(.59+.36*hash21(floor(block))+.45*speckle)*mix(course,1.,smoothstep(.22,.54,width.y));
   }else if(coord.x< -6.){
     float along=-coord.x-2048.;
     float groove=abs(fract(along*.5+.5)-.5);

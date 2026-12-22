@@ -12,6 +12,7 @@ import {SectorBook} from './sectors.js'
 import {Trial} from './trial.js'
 import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
+import {wiperLabels} from './truck-systems.js'
 import {Drive,TICK} from './drive.js'
 import {lineup,colours,paint} from './motor.js'
 import {clamp,tunnelShade,sections} from './route.js'
@@ -343,6 +344,10 @@ export class Strada {
       const on=s.toggleDiffLock()
       this.hud.toast(on?'Differential Lock · LOCKED':'Differential Lock · OPEN',1.5)
     }
+    if(name==='lowBeam'){
+      const on=s.toggleLowBeam()
+      this.hud.toast(on?'Low beams · ON':'Low beams · AUTO',1.3)
+    }
     if(name==='highBeam'){
       const on=s.toggleHighBeam()
       this.hud.toast(on?'High-Beams · ON':'High-Beams · OFF',1.3)
@@ -355,7 +360,7 @@ export class Strada {
     }
     if(name==='wipers'){
       const mode=s.cycleWipers()
-      this.hud.toast('Wipers · '+['OFF','INT','LOW','HIGH'][mode],1.3)
+      this.hud.toast('Wipers · '+wiperLabels[mode],1.3)
     }
     if(name==='horn'){
       this.hornTimerActive=true
@@ -493,7 +498,7 @@ export class Strada {
       this.journey.checkpoint(s)
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pair||!!s.wiperMode||!!s.wiperPhase||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)

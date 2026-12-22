@@ -1,8 +1,10 @@
 import {Matrix4,Quaternion,Euler,Vector3 as V} from 'three'
+import {palmSite} from './palms.js'
+import {biomeWeights} from './biomes.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 import {streamStone} from './creek.js'
-import {drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'
+import {drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,random,noise,groundPoint,roadPoint,heading,grade,bank} from './route.js'
 
 import {cuts} from './verge-ground.js'
 import {underplant} from './underplant.js'
@@ -11,15 +13,6 @@ import {footholds} from './argine-sites.js'
 export {cuts}
 export const STRIDE=20
 const crown=[[17.37,19.37],[18.54,19.09],[16.42,22.58],[11.125,22.224],[3.957,16.827]]
-const firstTrees=[
-  [-4.6,7.32,2,16.4,2.52],[1.68,-7.12,2,18.733,1.947],[6.68,6.68,0,17.3,1.31],
-  [17.12,6.47,2,15.79,.813],[22.62,10.45,3,18.729,1.55],[30.7,-8.51,2,12.58,1.932],
-  [26.95,6.82,1,16.41,.89],[34.6,8.42,3,16.23,2.76],[42.91,7.11,4,14,.91],
-  [45.8,-7.77,2,16.26,2.51],[51.1,6.34,0,15.5,3.47],[56.17,7.99,2,13.11,1.31],
-  [60.16,-7.94,0,13.43,2.31],[65.1,7.94,3,16.9,.24],[69.42,-7.33,1,16.87,.75],
-  [70,7.45,0,14.4,1.0],[77.4,-7.88,3,17.6,.24],[78.9,6.16,2,15.7,1.08],[89.2,7.65,0,18.3,1.22],
-  [92,-6.32,2,16.3,1.2],[98,6.75,1,14,.26],[101.1,10.26,3,13.2,3.31]
-]
 
 function sampler(){
   const cached=new Map()
@@ -54,7 +47,15 @@ export function scatter(index){
   const rng=random(index*359+7878),u=(a,b)=>a+(b-a)*rng()
   const records=new Float32Array(3600*STRIDE)
   let n=0
-  const sector=stageAt(start)
+  const habitat={},species=random(3911*index+63)
+  // Select a species once for both the close mesh and distant crown.
+  function speciesAt({alpine,forest,valley,coast}){
+    const t=species()
+    const fir=.87*alpine+.46*forest+.06*valley
+    if(t<fir)return 3
+    if(t<fir+.81*valley+.67*coast)return 4
+    return species()<.52?1:species()<.56?0:2
+  }
   const ground=sampler(),treeSites=[]
   const mat=new Matrix4(),q=new Quaternion(),e=new Euler(),dims=new V()
   function put(id,p,x,y,z,rot,bri=1,tint=1,tilt=0,roll=0,attr=0){
@@ -72,20 +73,21 @@ export function scatter(index){
   // Protect the survey envelopes of the final promenade and the high lift.
   const plaza=(d,l)=>l<0?d>=23882&&d<24132:d>=23947&&d<24018&&l<14
   function tree(d,l,id,h,a,far=false){
+    if(!far&&habitat.coast&&Math.abs(l-palmSite(16*Math.round(d/16)))<2.5)return
     if(Math.abs(l)<24&&ranges(d,towns,7))return
     const p=ground(d,l,far?-.688:-.471)
     if(p.y<.28||l< -31||Math.abs(l)<10.4&&ranges(d,tunnels,14))return
     const scale=h/[17.37,17.39,20.26,20.5,14.92][id]
-    const girth=scale*u(.886,1.136)
+    // Keep low broadleaf branches outside the chase camera corridor.
+    let girth=scale*u(.886,1.136)
+    if(!far&&id<3)girth=Math.min(girth,(Math.abs(l)-2.85)/6.2)
     const b=u(.758,1.081)
-    const autumn=id===1&&rng()<.24
-    // Keep the ochre accents within the leaf pigment range at sunset.
-    // The distributions use one draw each so all planted sites stay fixed.
-    const hue=autumn?u(1.169,1.356):u(.911,1.116)
+    const autumn=id<3&&species()<habitat.forest*(id===1?.96:.61)
+    const hue=autumn?u(1.85,2.74):u(.911,1.116)
     const phase=u(-3.7,3.7)
     // Gaps in the west canopy let shafts of sunlight cross the road.
     const clearance=Math.sin(d*.063+.019*l)+.418*Math.sin(.124*d-.098*l)
-    if(d>142&&l<0&&clearance>.714-.127*(far?1:0)&&blend(d,forests,76)>.083)return
+    if(l<0&&clearance>.714+.49*habitat.forest-.127*(far?1:0)&&blend(d,forests,76)>.083)return
     if(plaza(d,l)||cascadeClearing(d,l,3.8)||!far&&signPocket(d,l,1.33*girth,.88*girth)>.01)return
     if(l>0&&creekExtent(d)>.226&&l<creekWidth(d)+.21)return
     // The slipway and the sight line to the moored boats at Porto.
@@ -102,7 +104,7 @@ export function scatter(index){
       p.y=Math.max(p.y-1.6,Math.min(p.y,floor+.008))
     }
     if(!far){
-      put(id,p,girth,scale,girth,a,autumn?b*.893:b,hue,0,0,phase)
+      put(id,p,girth,scale,girth,a,autumn?b*.841:b,hue,0,0,phase)
       treeSites.push(d,l,girth)
     }
     const [w,H]=crown[id]
@@ -139,27 +141,24 @@ export function scatter(index){
       const wood=blend(d,forests,65),village=blend(d,towns,9)
       const near=s===1
       const rocks=near?.92:.4+wood*.48
-      const open=d>-18&&d<105
-      const bare=sector===4&&d<18200
+      const {alpine,forest,valley,coast}=biomeWeights(d,habitat)
+      // Stagger the dense canopy between the two belts. Keeping more of
+      // the second row in the cheap crown pass limits leaf overdraw.
+      const cover=.23*alpine+.81*forest+.51*valley+(near?.35:.086)*coast
       if(rng()<rocks&&village<.1){
         const w=u(.556,1.989)*(near?1:.687)
-        const height=(near?u(.813,2.833)+w*.614:u(.541,1.791))*(1.-wood*.428)
+        const height=(near?u(.813,2.833)+w*.614:u(.541,1.791))*(1.-wood*.428)*(1+.24*alpine)
         outcrop(d,s,5+Math.floor(rng()*4),w,height,u(1.49,3.39),u(-.326,.31),u(4.73,5.435),u(-.21,.26),u(-.26,.131),u(.731,1.181),u(.933,1.094))
       }
       if(near&&village<.25&&rng()<.87-wood*.266){
         const w=u(2.237,4.611),hh=u(2.61,6.859)
         outcrop(d,s,5+Math.floor(rng()*4),w,hh,u(2.83,6.12),u(-.48,.346),u(5.376,7.167),u(-.36,.346),u(-.29,.061),u(.728,1.17),u(.913,1.061))
       }
-      if(!open&&!ranges(d,tunnels,8)&&rng()<(near?.336+wood*.332:.091+wood*.446)*(1-village*.878)){
-        let id=rng()<.19+wood*.046?3:Math.floor(u(0,3))
-        if(sector===2||sector===5)id=rng()<.5?4:id
-        if(bare)id=3
-        const l=s*u(6.221,9.21)
-        tree(d,l,id,u(13.71,21.42)*(bare?.69:1),u(0,TAU))
+      if(rng()<cover*(.35+.26*wood+.284*forest)*(1-village*.88)){
+        tree(d,s*u(6.221,9.21),speciesAt(habitat),u(13.71,21.42)*(1-.29*alpine),u(0,TAU))
       }
-      if(!open&&rng()<(.304+wood*.27)*(1.-village*.88)){
-        const id=rng()<.578||bare?3:Math.floor(rng()*3)
-        tree(d,s*u(10.49,17.3),id,u(12.71,22.04),u(0,TAU))
+      if(rng()<cover*(.31+.21*wood+.087*forest)*(1-village*.88)){
+        tree(d,s*u(10.49,17.3),speciesAt(habitat),u(12.71,22.04),u(0,TAU))
       }
       if(village<.21){
         for(let i=0;i<5;i++){
@@ -173,16 +172,15 @@ export function scatter(index){
       const d=u(start,end)
       if(ranges(d,bridges,22)&&s<0)continue
       const l=s*(17+Math.pow(rng(),1.42)*104)
-      if(s<0&&d>-30&&d<137)continue
-      if(s<0&&l<-30&&blend(d,forests,12)<.5&&rng()>.52)continue
-      const n=noise(d*.015,l*.032)
-      const id=n>.156?Math.floor(u(0,3)):3
-      if(sector===4&&rng()<.43)continue
-      tree(d,l,id,u(13.1,23.36),u(.31,5.286),true)
+      const {alpine,forest,valley,coast}=biomeWeights(d,habitat)
+      if(rng()>.76*forest+.16*alpine+.36*valley+(s>0?.32:.035)*coast)continue
+      if(l>41&&rng()<alpine)continue
+      tree(d,l,speciesAt(habitat),u(13.1,23.36),u(.31,5.286),true)
     }
-    const density=sector===4?391:548
-    for(let j=0;j<density;j++){
+    for(let j=0;j<548;j++){
       const d=u(start,end)
+      const {alpine,valley,coast}=biomeWeights(d,habitat)
+      if(rng()<.57*alpine+.27*valley+.37*coast)continue
       if(ranges(d,tunnels,6)||ranges(d,bridges,27)||ranges(d,towns,5))continue
       const layer=rng(),wood=blend(d,forests,54)
       const l=s*(4.626+u(.01,.365)+Math.pow(layer,2.2)*6.228)
@@ -229,7 +227,8 @@ export function scatter(index){
       put(j,p,r*.859,r*height,r*1.14,-heading(d)+yaw,gloss,.953,yaw*.386,.127)
     }
   }
-  for(const [d,l,id,h,a] of firstTrees)if(d>=start&&d<end)tree(d,l,id,h,a)
+  // Retain the surveyed fir and its exposed root bed above Lago di Sera.
+  if(start<=592.53&&end>592.53)tree(592.53,-12.63,3,14.27,1.218)
   // A separate seed keeps the larger tree and rock survey invariant.
   const blades=random(index*557+1687)
   for(const s of [-1,1]){

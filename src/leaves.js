@@ -84,7 +84,7 @@ const fragment=/*glsl*/common+`
       vec2 power=mix(lamps.xz,lamps.yw,smoothstep(-.55,.55,q.x));
       float rear=exp(-abs(q.y+2.25)*1.46-r*4.)*(.187+.591*brakePower)*power.y;
       float head=smoothstep(1.1,3.8,q.y)*(1.-smoothstep(6.,16.,q.y))*exp(-r/(.27+sq(q.y)*.037))*power.x;
-      c+=settled*lamina*(vec3(.94,.081,.033)*rear+vec3(1.,.94,.79)*head*(.088+.56*lampsOn));
+      c+=settled*lamina*(vec3(.94,.081,.033)*rear+vec3(1.,.94,.79)*head*(.648*lampsOn));
       c*=mix(1.,(1.-.927*contact)*(1.-.488*body*(1.-rainCloud)),settled);
     }
     // The optics pass treats alpha one as a stationary world surface.

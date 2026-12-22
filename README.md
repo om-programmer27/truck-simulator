@@ -24,6 +24,9 @@ Press **W** to set off. Browser audio starts with an input. Press **Esc** for **
 | R | Recover and repair |
 | T | Stop and uncouple the trailer. Reverse slowly until TRAILER shows COUPLE, then press T to lock the kingpin. |
 | U | Switch between low and high gearbox ranges |
+| O or WIP | Cycle Auto, Off, Intermittent, Low and High. Auto changes speed with the rain and finishes the last sweep after three dry seconds. |
+| I or BEAM | Toggle high beams. Switching them off restores the low-beam setting. |
+| Shift + I | Switch low beams between Auto and On. Auto lights the tunnel approach and switches off in daylight. |
 | P | Toggle Autopilot in free drive. Steering, throttle or braking returns control to you. |
 | M / N | Toggle sound / change music |
 | H / F | Toggle instruments / fullscreen |
@@ -65,7 +68,16 @@ Paint, wheels and trim are saved per car. New profiles start in mph. Use **Setti
 
 ### Route
 
+The top-left HUD names the current landscape. The scenery blends over 250 m on each side of the region boundaries. The next waypoint, distance and progress bar follow the six original route stages.
+
 | Distance | Region | Look for |
+| --- | --- | --- |
+| 0–6 km | High Alpine Pass | Granite ridges, late snow and stone parapets |
+| 6–13 km | Pine & Autumn Forest | Evergreens, copper maples, moss and timber rails |
+| 13–19 km | Terraced Valley & Canyon | Sandstone terraces, cypresses and the ten-arch viaduct |
+| 19–24 km | Coastal Highway & Harbor | Palms and open water, with container cranes on the left at the last bridge |
+
+| Distance | Route stage | Look for |
 | --- | --- | --- |
 | 0 km | Lago di Sera | Lake road, long viaducts and the island fortress |
 | 4 km | Bosco Verde | Waterfall, woodland creek and rock shelters |
@@ -100,6 +112,7 @@ Open the local address printed by Vite. Run `npm run build` to create the static
 ```sh
 npm test
 npm run verify:route
+node tools/check-biomes.mjs
 npm run verify:portable
 node tools/check-canopy.mjs
 node tools/check-signs.mjs long
@@ -107,6 +120,16 @@ node tools/check-audio.mjs --quick
 ```
 
 `npm run verify:shaders` requires the Khronos `glslangValidator` executable on PATH or in `GLSLANG_VALIDATOR`. The optional browser checks use the installed Google Chrome and Playwright. `node tools/drive-check.mjs` tests the offline version silently. Set `WEBSITE` to a game URL to check a hosted build instead.
+
+After `npm run build`, `node tools/check-biomes.mjs` serves the production build locally and checks the HUD, linked WebGL programs and console. It measures six short autopilot runs at a 1280 × 720 viewport with adaptive resolution. Set `BROWSER_CHANNEL=msedge` to use Edge or `QUALITY=1` to test Low.
+
+Run `node tools/check-truck-systems.mjs` against the same build to check both wiper views, rain sensing, manual controls and all ten tunnels. Run `node --test tests/truck-systems.test.js` for blade clearance and sensor timing checks.
+
+### Road traffic
+
+Both directions draw from five equally likely bodies. Compact hatchbacks, family sedans, SUVs and delivery vans make up 80% of spawns. Rigid box trucks account for the remaining 20% and allow more space for braking. Race entrants and time-trial ghosts have separate models.
+
+`node --test tests/fleet.test.js` checks the mix, lane tracking, wheel sizes and lamp placement. After building, run `node tools/check-traffic.mjs` to sample the browser spawner and inspect shared meshes and lights in daylight, a tunnel and a rain front.
 
 ### Running a private server
 

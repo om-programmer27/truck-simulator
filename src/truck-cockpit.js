@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {clamp,heading} from './route.js'
 import {createTruckDisplays} from './truck-displays.js'
-import {makeTruckWipers} from './truck-wipers.js'
+import {makeTruckWipers,bladeSpec,screen} from './truck-wipers.js'
 
 const PI=Math.PI
 const driverX=-.55,eyeY=2.695,eyeZ=-2.167
@@ -379,7 +379,7 @@ function mirrors(root,material,u,cabFrame){
 const glassFrag=/*glsl*/`
   uniform float rainRate,wetClock,phase,cruise,under;
   uniform vec3 mist,keyLight;
-  uniform float pivots[3];
+  uniform float pivots[2];
   varying vec2 st;
   const float TAU=6.28318530718;
   float hash21(vec2 p){
@@ -389,12 +389,13 @@ const glassFrag=/*glsl*/`
   }
   // Blade angles in the raked plane, measured up from the parked position.
   float wiperClear(vec2 xy,float pivot){
-    vec2 p=xy-vec2(pivot,.029);
+    const float offset=${bladeSpec.offset},arc=${bladeSpec.arc};
+    vec2 p=xy-vec2(pivot,${bladeSpec.mount});
     float r=length(p);
-    if(r<.11||r>.55)return 0.;
-    // The rubber rail sits 106 mm above the spindle, sloped by .11 rad.
-    float parked=.11+asin(.106/r);
-    float h=(atan(p.y,-p.x)-parked)/1.37;
+    if(r<${Math.hypot(bladeSpec.heel,bladeSpec.offset)}||r>${Math.hypot(bladeSpec.tip,bladeSpec.offset)})return 0.;
+    float a=atan(p.y,-p.x);
+    float parked=asin(offset/r);
+    float h=(a-parked)/arc;
     if(h<0.||h>1.)return 0.;
     float crossT=acos(1.-2.*h)/TAU;
     float elapsed=min(fract(phase-crossT),fract(phase+crossT));
@@ -418,10 +419,10 @@ const glassFrag=/*glsl*/`
     vec3 col=mix(vec3(.13,.18,.21),vec3(.02,.08,.11),tint);
     float alpha=.012+.118*tint;
     if(rainRate>.002){
-      vec2 xy=vec2((st.x-.5)*2.24,st.y*1.031);
+      vec2 xy=vec2((st.x-.5)*${screen.width},st.y*${screen.height});
       float clear=0.;
       if(phase>0.){
-        for(int i=0;i<3;i++)clear=max(clear,wiperClear(xy,pivots[i]));
+        for(int i=0;i<2;i++)clear=max(clear,wiperClear(xy,pivots[i]));
       }
       float wet=clamp(rainRate*(.90-clear*.84),0.,1.);
       vec2 d=dropField(st,wetClock);
@@ -445,9 +446,9 @@ function windscreen(root,u,wipers){
     name:'Clear windshield',vertexShader:paneVert,fragmentShader:glassFrag,
     uniforms,transparent:true,depthWrite:false
   })
-  const pane=panel(root,glass,2.24,1.031)
-  pane.position.set(0,2.645,-3.531)
-  pane.rotation.x=Math.atan(.29)
+  const pane=panel(root,glass,screen.width,screen.height)
+  pane.position.set(0,screen.y,screen.z)
+  pane.rotation.x=screen.rake
   pane.renderOrder=15
   return s=>{
     wipe(s.wiperSweep??0)

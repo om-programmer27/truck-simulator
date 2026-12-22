@@ -369,7 +369,7 @@ void main(){
 #ifdef TRUCK
   // Emission comes from the original lens faces, including the repeaters
   // in the mirror caps and along the cargo box.
-  if(m==10)color+=vec3(.85,.92,1.)*(.61+.81*lamps);
+  if(m==10)color+=vec3(.85,.92,1.)*1.42*lamps;
   if(m==22)color+=vec3(.58,.69,.8)*(.55+.42*lamps);
   if(m==7)color+=vec3(.24,.012,.004);
   if(m==13){
@@ -419,6 +419,10 @@ void main(){
     float tag=.78;
   #else
     float tag=surfaceTag;
+  #endif
+  #ifdef LITE
+    // Keep running lamps legible in mist, with brake light headroom.
+    if(wheelFinish.w>=3.&&m==9)color+=vec3(.46,.024,.009)*lamps*mix(mirrorLamps.z,mirrorLamps.w,step(0.,vLocal.x));
   #endif
   if(m==9 || (m==8 && stopLight>.1)) tag+=.116;
   gl_FragColor=vec4(aerial(color,P),tag);

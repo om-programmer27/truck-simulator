@@ -2,7 +2,8 @@
 // populations untouched. Placement runs in the road survey worker and
 // always uses the same triangle interpolation as the rendered banks.
 import {altitude,bank,blend,bridges,CHUNK,creekExtent,creekHead,creekWidth,drift,forests,heading,
-  noise,random,ranges,smooth,TAU,towns,tunnels} from './route.js'
+  noise,random,ranges,TAU,towns,tunnels} from './route.js'
+import {biomeWeights} from './biomes.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 
@@ -70,7 +71,7 @@ function rosette(ground,put,site,d,l,thicket,patch){
 }
 
 export function underplant(index,ground,put){
-  const first=index*CHUNK
+  const first=index*CHUNK,habitat={}
   for(const s of [-1,1])for(let species=0;species<3;species++){
     const fern=species===0,cane=species===1
     const n=sites[species]
@@ -80,13 +81,13 @@ export function underplant(index,ground,put){
       if(clearing(d,s))continue
       const wood=blend(d,forests,67)
       const river=s===1?creekExtent(d):0
-      const high=smooth(16540,16860,d)*(1-smooth(18176,18420,d))
+      const {alpine,valley,coast}=biomeWeights(d,habitat)
       // Keep views of the lake between the shrubs. The back bank of a
       // creek, by contrast, has a high water table and broad thickets.
       const thicket=noise(d*.129,s*31.14+species*1.323)
       const lake=s<0?1.-wood:0
       const lush=(fern?.694:cane?.858:.948)+wood*.318+thicket*.38
-      if(rng()>lush*(1.-high*.942)*(1.-lake*(cane?.81:fern?.453:.063)))continue
+      if(rng()>lush*(1.-alpine*.38*(1.-river)-valley*.27-coast*.35)*(1.-lake*(cane?.81:fern?.453:.063)))continue
       const patch=noise(d*.078,s*114.5)
       const t=rng(),reach=rng(),site=index*n+i
       let width,height,a

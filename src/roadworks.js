@@ -57,7 +57,7 @@ export function railEnds(b,d,s,kind){
     }else{
       // The wooden end board faces the opening and surrounds the last
       // 48 mm of split timber. At a start it replaces the first post.
-      stamp(b,'timber',at,4.675,1,-dir)
+      stamp(b,'timber',at,s*4.675,s,-dir)
     }
   }
   if(railKind(d-2,s)!==kind)end(d,-1)

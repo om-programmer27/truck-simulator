@@ -43,7 +43,7 @@ export class Input {
           app.action('pilot')
         }
         this.keys.add(code)
-      }else if(!e.repeat)app.action(commands[code])
+      }else if(!e.repeat)app.action(code==='KeyI'&&e.shiftKey?'lowBeam':commands[code])
     })
     addEventListener('keyup',e=>this.keys.delete(e.code))
     addEventListener('pointerdown',e=>{

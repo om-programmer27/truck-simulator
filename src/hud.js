@@ -1,3 +1,4 @@
+import {AUTO,wiperLabels} from './truck-systems.js'
 import {gearLabel,selectorPose} from './shifter.js'
 import {canCouple} from './trailer.js'
 import {icon} from './icons.js'
@@ -5,6 +6,7 @@ import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
+import {biomes,biomeAt} from './biomes.js'
 import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
@@ -139,9 +141,9 @@ export class HUD{
         <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
         <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
         <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
-        <button class="truckBtn" id="indBeam" data-do="highBeam" title="Headlight High-Beams (I)"><b>BEAM</b><span>LOW</span></button>
+        <button class="truckBtn" id="indBeam" data-do="highBeam" title="High beams (I) / Low beams on or auto (Shift+I)"><b>BEAM</b><span>OFF</span></button>
         <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
-        <button class="truckBtn" id="indWip" data-do="wipers" title="Windshield Wipers (O)"><b>WIP</b><span>OFF</span></button>
+        <button class="truckBtn" id="indWip" data-do="wipers" title="Wipers (O) / Auto, Off, Intermittent, Low, High"><b>WIP</b><span>AUTO</span></button>
         <button class="truckBtn" id="indHorn" data-do="horn" title="Air Horn (hold G)"><b>HORN</b><span>G</span></button>
         <button class="truckBtn sig" id="indSigR" data-do="signalRight" title="Right turn signal (.)">►</button>
       </div>
@@ -193,9 +195,13 @@ export class HUD{
     const dest=Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
+    const region=biomeAt(s.d)
+    if(this.region!==region){
+      this.region=region
+      text($('place'),biomes[region].name)
+    }
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
-      text($('place'),sections[section].name)
       text($('next'),sections[section+1]?.name||finishName)
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
@@ -289,12 +295,13 @@ export class HUD{
     $('indDiff').classList.toggle('lit-amber',!!s.diffLock)
     text($('indDiff').lastElementChild,s.diffLock?'LCK':'OFF')
     $('indBeam').classList.toggle('lit-blue',!!s.highBeam)
-    text($('indBeam').lastElementChild,s.highBeam?'HIGH':'LOW')
+    $('indBeam').classList.toggle('lit-cyan',!!s.lowBeam)
+    text($('indBeam').lastElementChild,s.highBeam?'HIGH':s.lowBeam?'LOW':'OFF')
     $('indHaz').classList.toggle('lit-red',!!(s.hazards&&s.signalFlash))
     $('indHaz').classList.toggle('armed-red',!!s.hazards)
     const wm=s.wiperMode||0
     $('indWip').classList.toggle('lit-cyan',wm>0)
-    text($('indWip').lastElementChild,['OFF','INT','LOW','HI'][wm])
+    text($('indWip').lastElementChild,s.wiperSetting===AUTO?'AUTO':wiperLabels[wm])
     $('indHorn').classList.toggle('lit-amber',!!s.horn)
     const fade=Math.max(s.ride?.frontFade??0,s.ride?.rearFade??0)
     this.hot=fade>(this.hot?.054:.124)

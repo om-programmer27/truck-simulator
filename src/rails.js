@@ -1,13 +1,24 @@
+import {biomeWeights} from './biomes.js'
 import {CHUNK,blend,bridges,tunnels,towns,forests,ranges,creekExtent,clamp,smooth} from './route.js'
 
 // Both the terrain worker and contact solver select the same two metre
 // sections. A concrete kerb, stone wall or tunnel cannot bend like steel.
+export const STEEL=1,TIMBER=2,STONE=3
+const weights={}
 export function railKind(d,side){
   if(ranges(d,tunnels,4))return 0
   const bridge=ranges(d,bridges,3),village=ranges(d,towns)
-  if(side<0)return (!village||bridge)&&(d<23920||d>=24104)?1:0
-  if(creekExtent(d)>.413)return 2
-  return bridge||!village&&blend(d,forests,28)>.61?1:0
+  if(bridge)return STEEL
+  if(side>0&&creekExtent(d)>.413)return TIMBER
+  if(village||side<0&&d>=23920&&d<24104)return 0
+  if(side>0&&blend(d,forests,28)<=.61)return 0
+  // Choose whole 40 m runs to avoid isolated posts inside a blend.
+  const at=Math.floor(d/40)*40+20
+  const {forest,alpine}=biomeWeights(at,weights)
+  const threshold=.5+.45*Math.sin(at*.071+side)
+  if(forest>threshold)return TIMBER
+  if(side<0&&alpine>threshold&&d>=240&&!ranges(d,tunnels,30))return STONE
+  return STEEL
 }
 const joint=(d,s)=>d+(s>0?1:0)
 const maxSet=.198
@@ -22,7 +33,9 @@ export class RailHistory {
     if(!this.nodes.size)return 0
     const a=2*Math.floor(.5*d),b=a+2
     const x=this.at(a,side)?.bend||0,y=this.at(b,side)?.bend||0
-    if(!x&&!y||!railKind(a,side))return 0
+    if(!x&&!y)return 0
+    const kind=railKind(a,side)
+    if(!kind||kind===STONE)return 0
     return (x+(y-x)*(.5*(d-a)))*.89
   }
   offset(d,side){
@@ -34,12 +47,12 @@ export class RailHistory {
   strike(at,side,dv,speed,scrape=false,paint=primer){
     if(!Number.isFinite(at)||Math.abs(side)!==1||!(dv>.61||scrape&&dv>.104))return false
     const d=2*Math.floor(.5*at),kind=railKind(d,side)
-    if(!kind)return false
+    if(!kind||kind===STONE)return false
     // A long shallow rub strips the coating. A square strike folds the
     // struck bay with smaller plastic deflections at the neighbouring posts.
     const impact=clamp((dv-.85)/14.15,0,1)
     const trace=clamp(Math.abs(speed)*.014+.127,0,.864)*Number(scrape)
-    const bend=(kind===2?.093:maxSet)*(1-(1-impact)**2)
+    const bend=(kind===TIMBER?.093:maxSet)*(1-(1-impact)**2)
     const spread=2.856+2.286*impact
     const length=2.12+3.16*trace
     const transfer=clamp(.19+trace+impact*.76,0,1)

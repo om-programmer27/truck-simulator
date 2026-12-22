@@ -89,7 +89,7 @@ const bridgeFragment=/*glsl*/`
     float f=max(along-1.11,0.);
     float beam=smoothstep(.42,3.,f)*(1.-smoothstep(8.,42.,f));
     beam*=exp(-sq(lateral)/(.48+.044*sq(f))-sq(lift)/(.451+.008*sq(f)));
-    vec3 head=vec3(1.,.945,.799)*(.031+.691*lampsOn)*beam*(1.+enamel*1.54);
+    vec3 head=vec3(1.,.945,.799)*(.722*lampsOn)*beam*(1.+enamel*1.54);
     float brake=(.017+.143*brakePower+.026*dusk)/(.354+sq(lateral)+sq(delta.y-.668)+sq(along+2.25));
     vec3 glow=head+vec3(1.,.046,.018)*brake;
     if(crashLight.w>0.){

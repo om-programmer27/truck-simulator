@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {lampField} from './lamp-field.js'
+import {biomeWeights} from './biomes.js'
 import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
+import {mix,smooth,blend,forests,tunnels,ranges,tunnelShade} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 export async function fetchMaps(names,onLoad,images){
@@ -29,7 +30,7 @@ export class LightRig {
       shadeLastVP:U(M()), shadeLast:U(null), shadeHistory:U(0),
       probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),
       terrainReach:U(new T.Vector2(930,467)),
-      clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
+      localBiome:U(new T.Vector4()),clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
       eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
       lampOutput:U(lampField()),
@@ -53,17 +54,30 @@ export class LightRig {
     u.canopySample.value.set(0,0)
     u.clock.value=time%2048
     u.dusk.value=a
-    u.seaGate.value=smooth(17260,20620,d)
+    const {alpine,forest,valley,coast}=biomeWeights(d,this.local)
+    u.localBiome.value.set(alpine,forest,valley,coast)
+    u.seaGate.value=coast
+    u.forest.value=forest+blend(d,forests,76)*(.19*alpine+.28*valley+.12*coast)
     u.sun.value.set(Math.sin(az)*Math.cos(h),Math.sin(h),-Math.cos(az)*Math.cos(h))
     u.keyLight.value.set(mix(1.09,1.22,a),mix(.94,.639,a),mix(.71,.32,a))
     u.bounce.value.set(mix(.465,.378,a),mix(.495,.341,a),mix(.547,.39,a))
     u.mist.value.set(mix(.728,.803,a),mix(.805,.623,a),mix(.871,.571,a))
+    const k=u.keyLight.value,b=u.bounce.value,m=u.mist.value
     if(cover>0){
-      const k=u.keyLight.value,b=u.bounce.value,m=u.mist.value
       k.multiplyScalar(1-.933*cover)
       b.set(mix(b.x,.489-a*.079,cover),mix(b.y,.541-a*.131,cover),mix(b.z,.593-a*.151,cover))
       m.set(mix(m.x,.566-a*.107,cover),mix(m.y,.625-a*.159,cover),mix(m.z,.675-a*.171,cover))
     }
+    // Preserve storm exposure and time of day under regional light.
+    k.x*=1-.125*alpine+.13*valley
+    k.y*=1+.035*alpine-.054*forest-.047*valley
+    k.z*=1+.35*alpine-.088*forest-.24*valley+.07*coast
+    b.x*=1-.11*alpine-.19*forest+.17*valley
+    b.y*=1-.105*forest+.04*coast
+    b.z*=1+.14*alpine-.223*forest-.126*valley+.082*coast
+    m.x*=1-.119*alpine-.19*forest+.145*valley-.095*coast
+    m.y*=1-.08*forest-.038*valley
+    m.z*=1+.094*alpine-.18*forest-.19*valley+.072*coast
     u.under.value=tunnelShade(d)
     u.odometer.value=d
     const tunnel=ranges(d,tunnels,281)
@@ -83,6 +97,7 @@ export function snapShadow(camera,width,height){
   camera.updateMatrixWorld()
 }
 export const common=/*glsl*/`
+uniform vec4 localBiome;
 uniform vec3 sun, keyLight, bounce, mist, eyePos, playerPos, playerDir;
 uniform sampler2DShadow shadeDepth,shadeLast;
 uniform mat4 shadeLastVP;
@@ -172,6 +187,7 @@ vec3 air(vec3 d,float u){
   late+=vec3(.284,.054,-.057)*s8;
   late=mix(late,vec3(1.,.817,.522),warm*(.22+.78*s4));
   vec3 color=mix(day,late,dusk);
+  color*=1.+localBiome.x*vec3(-.123,-.034,.058)+localBiome.z*vec3(.112,.012,-.105);
   vec3 lamp=mix(vec3(1.,.954,.863),vec3(1.,.595,.256),dusk);
   color=mix(color,mix(vec3(.967,.973,.983),vec3(.956,.555,.437),dusk),high*(.378+.53*broad));
   // Front layers filter the light from behind them. Keep the lower
@@ -207,7 +223,7 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   // blue distance. Vary the whole mountain group together, preserving
   // the undistorted shape of individual peaks at the water's edge.
   float sea=seaGate*smoothstep(-.86,.513,-d.x+max(0.,d.z)*.18);
-  float relief=.947/(1.+sea*sea*(3.74+1.62*cosSun));
+  float relief=(.947+.204*localBiome.x)/(1.+sea*sea*(3.74+1.62*cosSun));
   vec2 suv=vec2(ua,(angle/relief+.051)/.47);
   vec4 mountain=textureLod(aretes,suv,passId*.75+.03);
   // Resolve the cold snow flutes against the warmer western faces.
@@ -222,6 +238,8 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   vec3 shade=ridge*vec3(.744,.903,1.121)+vec3(.012,.036,.066)*(.601+.399*fluting);
   vec3 cornice=mix(ridge*vec3(.981,1.029,1.067),vec3(.932,.964,.993),.117);
   ridge=mix(ridge,mix(shade,cornice,snow),(.291+.683*summit)*(1.-.468*dusk));
+  ridge=mix(ridge,cornice+.091*pow(summit,3.),localBiome.x*summit*smoothstep(.35,.64,lit)*.66);
+  ridge*=1.+localBiome.z*vec3(.19,-.039,-.202);
   vec3 warm=vec3(1.,.59,.281)*cosSun;
   ridge=mix(ridge,ridge*vec3(.574,.547,.641)+warm*.29,dusk);
   ridge=mix(ridge,(ridge*.419+vec3(.183,.216,.254))*(1.-dusk*.25),sea);
@@ -236,7 +254,7 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   ridge+=cosSun*cosSun*vec3(.091,.077,.062)*(1.-.734*summit);
   ridge=mix(ridge,mist,.81*rainCloud);
   ridge=mix(ridge,mist*.784+.082*warm,sea*.37);
-  vec3 c=mix(sky,ridge,mountain.a);
+  vec3 c=mix(sky,ridge,mountain.a*(1.-seaGate*smoothstep(.08,.51,-d.x)));
   return c;
 }
 vec3 atmosphere(vec3 d){
@@ -244,7 +262,7 @@ vec3 atmosphere(vec3 d){
   float angle=d.y*inversesqrt(max(.00001,1.-d.y*d.y));
   vec3 sky=air(d,u);
   vec3 c=sky;
-  if(angle<.423)c=mountain(d,u,angle+eyePos.y*.000065,sky);
+  if(angle<.497)c=mountain(d,u,angle+eyePos.y*.000065,sky);
   return c;
 }
 uniform sampler2D onda;

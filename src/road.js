@@ -1,15 +1,16 @@
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
-import {railKind} from './rails.js'
+import {railKind,TIMBER,STONE} from './rails.js'
 import {railEye,railEnds,vergeItems,finishWorks} from './roadworks.js'
 import {beamProfile} from './road-hardware.js'
 import {nearestJoint} from './bays.js'
+import {palms} from './palms.js'
 import {markers} from './alpine.js'
 import {signAt} from './sign-sites.js'
 import {erect,finishKit} from './placards.js'
 import {cuts} from './scatter.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
+import {CHUNK,drift,RAIL,groundPoint,roadPoint,bank,heading,grade,tunnels,ranges,bridges,towns,smooth} from './route.js'
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
@@ -109,19 +110,40 @@ function guardrail(b,d,s){
     if(d%12===0)railEye(b,d,s)
   }
 }
-function handrail(b,d){
+// Courses follow the bank of the road. The top projects over the wall
+// on both faces, and the shader lays staggered joints in station space.
+function parapet(b,d,s){
+  const base=b.pos.length/3
+  const profile=[[0,-.21],[0,.64],[-.029,.66],[-.029,.752],[.332,.752],[.332,.66],[.30,.64],[.30,-.21]]
+  const face=(x,h,at)=>roadPoint(at,s*(RAIL+x),h)
+  for(let i=1;i<profile.length;i++){
+    const a=profile[i-1],c=profile[i]
+    const tone=i===1||i===7?[.413,.404,.371]:[.566,.552,.517]
+    const j=b.pos.length/3
+    for(const [p,t] of [[a,d],[c,d],[c,d+2],[a,d+2]])
+      b.vertex(face(...p,t),-32000-t,p[1],tone)
+    b.quad(j,j+1,j+2,j+3)
+  }
+  span(b,base,0,2)
+  span(b,base,3,3)
+  span(b,base,4,6)
+  for(const t of [d,d+2])if(railKind(t===d?d-2:d+2,s)!==STONE){
+    b.face(face(0,-.21,t),face(0,.752,t),face(.30,.752,t),face(.30,-.21,t),concrete)
+  }
+}
+function handrail(b,d,s){
   const start=b.pos.length/3
-  const wood=[.337,.243,.164],x=4.675
+  const wood=[.397,.249,.122],x=s*4.675
   // A low larch parapet, with split planks and overlapping iron shoes.
-  ribbon(b,d,x-.07,.384,x-.07,.519,wood,-1)
-  ribbon(b,d,x-.07,.519,x-.057,.533,wood,-1)
-  ribbon(b,d,x-.057,.533,x+.059,.533,wood,-1)
-  ribbon(b,d,x+.059,.533,x+.066,.381,wood,-1)
+  ribbon(b,d,x-s*.07,.384,x-s*.07,.519,wood,-1)
+  ribbon(b,d,x-s*.07,.519,x-s*.057,.533,wood,-1)
+  ribbon(b,d,x-s*.057,.533,x+s*.059,.533,wood,-1)
+  ribbon(b,d,x+s*.059,.533,x+s*.066,.381,wood,-1)
   span(b,start,0,0)
   span(b,start,1,2)
-  if(d%4===0&&railKind(d-2,1)===2){
+  if(d%4===0&&railKind(d-2,s)===TIMBER){
     const a=heading(d)
-    const p=(u,y,v=0)=>roadPoint(d+v,x+u,y)
+    const p=(u,y,v=0)=>roadPoint(d+v,x+s*u,y)
     b.box(p(.118,.283),.141,.674,.143,a,wood,-1)
     silhouettePost(b)
     b.box(p(.118,.138),.16,.104,.167,a,dark,.587)
@@ -148,12 +170,13 @@ function fixtures(b,g,d){
       const kind=railKind(d,side)
       if(!kind)continue
       const first=b.pos.length/3
-      if(kind===2)handrail(b,d)
+      if(kind===STONE){parapet(b,d,side);continue}
+      if(kind===TIMBER)handrail(b,d,side)
       else guardrail(b,d,side)
       b.rails??=[]
       b.endNodes??=[]
       b.endNodes.push(railEnds(b,d,side,kind))
-      b.rails.push(d,kind===2?2:side,first,b.pos.length/3)
+      b.rails.push(d,side*kind,first,b.pos.length/3)
     }
     if(!bridge){
       const edge=b.pos.length/3
@@ -234,6 +257,7 @@ export function roadData(start){
     })
   }
   for(let i=start;i<end;i+=2)fixtures(b,sig,i)
+  palms(b,start,end)
   if(start<5296&&end>3688){
     const stream=new Batch()
     creekMesh(stream,start,end)

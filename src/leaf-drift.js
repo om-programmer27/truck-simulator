@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {blend,forests,towns,tunnels,bridges,ranges,roadPoint,TAU,smooth,clamp} from './route.js'
+import {blend,creeks,forests,towns,tunnels,bridges,ranges,roadPoint,TAU,smooth,clamp} from './route.js'
+import {biomeWeights} from './biomes.js'
 import {bladeWidths} from './leaf-blade.js'
 import {drainAt,studAt} from './road-detail.js'
 
@@ -17,9 +18,11 @@ export class LeafStream{
     return ((t^t>>>14)>>>0)/4294967296
   }
 }
+const habitat={}
 function density(d){
   if(d>15900&&d<18600||ranges(d,tunnels,16)||ranges(d,bridges,24)||ranges(d,towns,6))return 0
-  return max(blend(d,forests,47),d<115?.57:.04)
+  const {alpine,forest,valley,coast}=biomeWeights(d,habitat)
+  return max(forest,blend(d,creeks,80),blend(d,forests,47)*(.24*alpine+.43*valley+.26*coast),.04)
 }
 function record(){
   return {d:0,l:0,size:0,kind:0,tone:0,shade:0,p:0}

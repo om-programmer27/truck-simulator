@@ -33,10 +33,10 @@ export class BarrierMeshes {
         for(let i=0;i<packet.length;i+=4){
           const d=packet[i],side=packet[i+1],start=packet[i+2],end=packet[i+3]
           const farStart=group.userData.endNodes?.[i/4]??end
-          const v=side===2?1:side
+          const v=Math.sign(side)
           const a=history.at(d,v),b=history.at(d+2,v)
           if(!a&&!b)continue
-          const wood=side===2,spans=wood?16:48
+          const wood=Math.abs(side)===2,spans=wood?16:48
           const deck=roadPoint(d,v*RAIL).y
           const far=roadPoint(d+2,v*RAIL).y
           for(let j=start;j<end;j++){

@@ -7,6 +7,7 @@ import {parseHTML} from 'linkedom'
 import {lineup,colours} from '../src/motor.js'
 import {Drive} from '../src/drive.js'
 import {sections,LENGTH,STAGE} from '../src/route.js'
+import {biomes,biomeAt} from '../src/biomes.js'
 import {dial} from '../src/hud.js'
 import {LightRig} from '../src/light.js'
 import {Glance} from '../src/glance.js'
@@ -283,11 +284,11 @@ test('HUD follows all villages, viaducts, lift, trial opponent and route jumps w
   const a=app(),s=a.state,h=a.hud
   const trials=new Trial()
   await trials.prepare(0,true)
-  const d=[0,370,732,2290,3712,4844,8627,9143,12000,14130,16912,17102,19102,20430,23321,LENGTH,4920]
+  const d=[0,370,732,2290,3712,4844,5999,6000,6010,8627,9143,12000,12999,13000,14130,16912,17102,18999,19000,19102,20430,23321,LENGTH,4920]
   for(const [i,t] of d.entries()){
     s.reset(t,'trial');trials.show(s,1)
     h.update(s,2000+i*333,59.9)
-    assert.equal(by('place').textContent,sections[Math.min(5,Math.floor(t/STAGE))].name)
+    assert.equal(by('place').textContent,biomes[biomeAt(t)].name)
     assert(!by('timer').hidden)
     assert(by('rival').textContent.startsWith('Pace'))
     assert(h.chart.tiles.size<=18)

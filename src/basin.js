@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {freightPort} from './harbor.js'
 import {binary} from './asset.js'
 import {bridges,ranges} from './route.js'
 import {common,skyFunctions} from './light.js'
@@ -52,7 +53,9 @@ const fragment=/*glsl*/`
     float shade=smoothstep(.192,.683,area.r+.256*(detail.a-.5));
     vec3 ambient=bounce*(.699+.21*n.y+.142*shade);
     vec3 direct=keyLight*(.051+lit)*(.104+shade*.711);
+    stone*=1.+localBiome.z*vec3(.391,-.097,-.31);
     vec3 c=mix(canopy,stone,rock);
+    c=mix(c,vec3(.83,.897,.946),localBiome.x*smoothstep(183.,315.,p.y+68.*(area.g-.5))*smoothstep(.26,.82,n.y));
     c*=ambient+direct;
     c*=mix(.221+cover.r*1.33+small.r*.414,.711+.264*detail.a,rock);
     c+=vec3(.264,.229,.075)*smoothstep(.648,.919,cover.r)*cover.b*(1.-rock);
@@ -101,6 +104,7 @@ const fragment=/*glsl*/`
     float low=1.-smoothstep(20.,342.,P.y);
     float haze=1.-exp(-dist*(.000163+.000045*low+.000031*peak));
     vec3 misty=mix(vec3(.45,.658,.788),vec3(.646,.431,.402),dusk)+vec3(.152,.109,.081)*peak;
+    misty=mix(misty,mist,.36);
     float fog=texture2D(fields,P.zy*vec2(.000917,.00286)+vec2(.783+clock/2048.,0.)).y;
     float rising=smoothstep(.452,.799,fog)*.374*exp(-abs(P.y-118.)*.0124)*smoothstep(311.,1757.,dist);
     vec3 outColor=mix(c,misty,haze+rising*(1.-haze));
@@ -175,6 +179,9 @@ class Basin{
     this.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:common+skyFunctions+fragment,side:T.DoubleSide,uniforms:u})
     const root=this.root=new T.Group()
     root.name='Shores of Lago di Sera'
+    this.port=freightPort(this.material)
+    this.port.geometry.computeBoundingSphere()
+    root.add(this.port)
     this.tiles=[...parse(buf,this.material),...parse(cape,this.material)]
     for(const tile of this.tiles)root.add(tile)
     this.target=new T.WebGLRenderTarget(524,258,{depthBuffer:true})
@@ -190,6 +197,7 @@ class Basin{
   }
   update(r,camera,force,all,view){
     const c=this.cam,eye=camera.position,u=this.u
+    this.port.visible=Math.abs(eye.z-this.port.geometry.boundingSphere.center.z)<6200
     this.root.visible=all||u.under.value<.9
     if(!this.root.visible)return
     const p=camera.getWorldDirection(this.temp)

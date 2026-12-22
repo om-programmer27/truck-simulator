@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {bank,bridges,clamp,curve,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
-import {railKind} from './rails.js'
+import {railKind,STONE} from './rails.js'
 
 const {abs,cos,sin,sqrt,min,max,sign,round}=Math
 const center=new Vector3()
@@ -43,6 +43,7 @@ export class Ground {
     this.drop=false
     this.kerb=0
     this.beam=0
+    this.parapet=false
     this.deck=0
     this.vault=0
     const nearVerge=max(x,abs(lastL))>4.04
@@ -64,6 +65,7 @@ export class Ground {
         }
         if(l>0||span)this.kerb=.124
         const kind=railKind(2*Math.floor(d/2),l>0?1:-1)
+        this.parapet=kind===STONE
         if(kind)this.beam=kind===2?4.605:4.671
       }
       if(x>4.35&&this.kerb&&(bore||this.deck||x<4.625)){
@@ -160,7 +162,9 @@ export function verge(p,lastL,lastY,fresh=false){
   }
   if(x+r<=4.35&&abs(lastL)+r<4.35)return
   if(g.kerb&&(fresh||abs(lastL)<=4.35)&&beam(p,lastL,lastY,4.35,-1,g.kerb,.23,fresh))return
-  if(g.beam){
+  if(g.parapet){
+    if(beam(p,lastL,lastY,g.beam,-.21,.752,.23,fresh))return
+  }else if(g.beam){
     const wood=g.beam<4.62
     const post=abs(g.d-round(g.d*.25)*4)<(wood?.079:.052)+r
     const displacement=g.rails?.shift(g.d,sign(g.l))??0

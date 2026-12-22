@@ -305,12 +305,13 @@ void main(){
   // Coverage and projections use one continuous outward normal. Per-face
   // derivatives would redraw every edge of the source triangulation in snow.
   vec3 n=safeNorm(N);
-  float alpine=highPass(P);
+  float alpine=highPass(P,localBiome);
   if(passId>.5){
     vec4 stone=texture2D(slate,vec2(.119*(.45*P.x+.893*P.z),.254*dot(P,vec3(.358,1.,.197))));
     float mask=smoothstep(.293,.682,n.y*.456+.131*forest+.137*(1.-vMode.y)+.457*(stone.a-.5))*(1.-.79*alpine);
     vec3 rock=mix(vec3(.402,.377,.343),vec3(.236,.252,.132),mask);
     rock*=(.957+(stone.b-.553)*1.13)*sat(.131+.95*vMode.y)*vMode.z;
+    rock=regionalStone(rock,localBiome,stone.a);
     if(alpine>.04)rock=mix(rock,firn(stone.b,.52),snowDepth(P,n,alpine,stone.b,.054));
     rock*=ambientLight(n,P)+keyLight*(sat(dot(n,sun))+.071)*surfaceLight(P,n);
     gl_FragColor=vec4(aerial(rock*Vcolor,P),1.);
@@ -414,6 +415,7 @@ void main(){
   vec3 moss=mix(vec3(.112,.129,.054),vec3(.289,.346,.109),sat(.67*fine.a+.33*bed.r));
   moss=mix(moss,vec3(.153,.177,.084),colonies*.594);
   moss*=1.+.794*(fine.b-.529)+.416*(seam.b-.5)-.147*wet;
+  granite=regionalStone(granite,localBiome,bed.g);
   vec3 col=mix(granite,moss,.918*mask+.266*lichen*(1.-mask));
   float living=forest*.535+.285*mask+.172*damp+.096*(1.-alpine);
   vec3 shale=mossAndGravel(vec3(.172,.156,.121),vec3(.328,.302,.273),P,fine.b,bed.b,

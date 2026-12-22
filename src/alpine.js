@@ -5,9 +5,14 @@ import {roadPoint,bridges,tunnels,towns,ranges,curve,random} from './route.js'
 // coordinates so the coverage cannot slide as the eye moves. The same
 // field shades the hillside, exposed rocks and their lower-cost reflections.
 export const alpineSurface=/*glsl*/`
-float highPass(vec3 p){
-  float latitude=smoothstep(14460.,15740.,-p.z)*(1.-smoothstep(17450.,18890.,-p.z));
-  return latitude*smoothstep(291.,362.,p.y);
+float highPass(vec3 p,vec4 zone){
+  return zone.x*(.73+.57*smoothstep(54.,158.,p.y));
+}
+vec3 regionalStone(vec3 rock,vec4 zone,float layer){
+  vec3 tint=vec3(1.)+zone.x*vec3(-.127,-.012,.128)
+    +zone.y*vec3(-.146,-.036,-.228)+zone.w*vec3(.139,.134,.085);
+  tint+=zone.z*(vec3(.479,-.082,-.391)+vec3(.33,.24,.108)*(layer-.5));
+  return rock*tint;
 }
 // Drift on the metre scale, then let granular melt expose the stone along
 // the snow line. The final noise channel comes from each host's existing
@@ -32,7 +37,7 @@ vec3 firn(float grain,float shade){
 `
 
 export function markerSite(d){
-  if(d<16040||d>18336||d%34!==8||ranges(d,tunnels,14)||ranges(d,bridges,21)||ranges(d,towns,6))return false
+  if(d<0||d>5910||d%34!==8||ranges(d,tunnels,14)||ranges(d,bridges,21)||ranges(d,towns,6))return false
   // Leave sight lines to the large warnings and the apex chevrons open.
   if(d%44===0)return false
   for(let i=d-6;i<=d+6;i+=2)if(signAt(i))return false

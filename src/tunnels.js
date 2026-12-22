@@ -312,7 +312,7 @@ const fragment=/*glsl*/`
     float excess=max(.0,y-.167);
     float hot=cone*exp2(-sq(dx)/(.459+sq(a)*.045)-sq(excess)/(.592+.006*sq(a)));
     float red=(.069+.693*brake)/(1.31+sq(dx)+sq(y)+sq(t+2.03));
-    return vec3(1.,.051,.023)*red+vec3(1.,.935,.788)*hot*(.06+.744*lamps);
+    return vec3(1.,.051,.023)*red+vec3(1.,.935,.788)*hot*(.804*lamps);
   }
   vec3 runningLights(vec3 p,float dist){
     vec3 illumination=vehicle(p,playerPos,playerDir,brakePower,lampsOn);

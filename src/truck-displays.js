@@ -144,7 +144,7 @@ function telltales(){
     }
     lamp(arrow,321,36,s.signalLeftFlash&&'#48ff94')
     lamp(arrow,639,36,s.signalRightFlash&&'#48ff94',true)
-    lamp(beam,480,36,s.highBeam&&'#489fff')
+    lamp(beam,480,36,s.highBeam?'#489fff':s.lowBeam&&'#65dc92')
     const engine=s.jakeActive?'#61ffab':s.jakeBrake&&amber
     const brake=s.retarder&&amber,lock=s.diffLock&&amber
     lamp(jake,312,261,engine)
@@ -264,7 +264,7 @@ export function createTruckDisplays(){
     // readouts to 30 Hz and the map to 8 Hz, skipping unchanged canvases.
     const signals=(s.signalLeftFlash<<0)|(s.signalRightFlash<<1)|(s.highBeam<<2)|
       (s.jakeBrake<<3)|(s.jakeActive<<4)|(s.diffLock<<5)|(s.retarder<<6)|
-      (s.range<<8)|((s.manual&&!s.autopilot)<<9)
+      (s.range<<8)|((s.manual&&!s.autopilot)<<9)|(s.lowBeam<<10)
     const speed=Math.round((s.kmh??Math.abs(s.vel)*3.6)*(imperial?.621371:1))
     const rpm=Math.round(s.rpm??0),psi=Math.round(s.airPressure??115)
     const moving=speed!==lastSpeed||rpm!==lastRPM||psi!==lastPSI

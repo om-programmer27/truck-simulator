@@ -288,7 +288,8 @@ export class SonicState{
       const doppler=(343+listener)/(343+source)
       const rush=clamp(hypot(vz-forward,vx-s.lat)/85,0,1.56)
       const pan=clamp(sideways/(hypot(sideways,ahead*.32)+.826),-.86,.86)
-      const id=t.variant??t.id
+      // The sedan shares the four-cylinder voice, the rigid uses the van diesel.
+      const id=t.variant===6?3:t.variant===7?5:t.variant??t.id
       const local=id>2
       const gas=clamp(t.driveLoad??t.throttle??.16,0,1)
       let rpm=t.rpm

@@ -7,6 +7,7 @@ import {orbitCamera} from './orbit.js'
 import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
+import {headlightPower} from './truck-systems.js'
 import {loadTruckGLTF,poseTrailer} from './truck-model.js'
 import {createTruckCockpit} from './truck-cockpit.js'
 import {habitatData,Nature} from './nature.js'
@@ -34,6 +35,7 @@ import {loadTunnels} from './tunnels.js'
 import {Rival} from './rival.js'
 import {loadForte} from './forte.js'
 import {loadPorto} from './porto.js'
+import {buildRoadFleet} from './road-fleet.js'
 import {fleetKey,fetchFleet} from './fleet.js'
 import {loadCascata} from './cascata.js'
 import {loadObservatory} from './osservatorio.js'
@@ -52,7 +54,7 @@ import {loadStella} from './stella.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,tunnels,mix} from './route.js'
+import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,tunnels,tunnelShade,mix} from './route.js'
 
 const V=T.Vector3, M=T.Matrix4
 // Room for the full 11.38 m body, including the tail 7.65 m behind the origin.
@@ -132,11 +134,11 @@ export class Renderer {
     ])
     maps.bosco={value:loam}
     maps.onda={value:windTable}
-    this.trafficData=lite
+    this.trafficData=[...lite.slice(0,3),...buildRoadFleet(lite)]
     this.rival=new Rival(this.scene,lite)
     this.trafficPool=new Map()
     this.localCars=[]
-    this.standby=lite.map(()=>[])
+    this.standby=this.trafficData.map(()=>[])
     this.trafficLookup=t=>this.trafficPool.get(t)
     maps.signs={value:signage()}
     this.preloadMaps=Object.keys(maps)
@@ -319,8 +321,8 @@ export class Renderer {
     this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
     const brake=s.brakeLight??s.brake??0
-    const baseLight=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
-    const light=s.highBeam?Math.max(1.85,baseLight+1.15):baseLight
+    const light=headlightPower(s,this.u.dusk.value,this.u.rainCloud.value)
+    s.lowBeam=light>0&&!s.highBeam
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     poseTrailer(this.car,s,this.scene)
     this.car.updateTruckLights?.(s)
@@ -330,7 +332,6 @@ export class Renderer {
     const u=this.u
     u.playerPos.value.copy(this.car.position);u.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
     u.brakePower.value=brake;u.lampsOn.value=light
-    u.forest.value=blend(d,forests,76)
   }
   // A second driver has the same bodywork and deformation mesh as the
   // local car. Both can select the same model: their paint, wheel frames,
@@ -349,6 +350,8 @@ export class Renderer {
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
     const list=s.nearby??[]
+    // Manual beam switches affect only the player.
+    const trafficLight=Math.max(this.u.dusk.value*.82,this.u.rainCloud.value)
     const back=this.look.enabled||this.incident?278:this.camIndex===4?146:26
     const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
     for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
@@ -384,7 +387,7 @@ export class Renderer {
         setCoat(car.params,s)
         car.updateAero?.({time:t.time,vel:t.speed,brake:t.brake,ride:t.visualRide})
       }
-      car.poseTraffic(t,this.u.lampsOn.value,shutter)
+      car.poseTraffic(t,Math.max(trafficLight,tunnelShade(t.d)),shutter)
       car.updateMatrixWorld()
       if(count<lights.length){
         this.localCars[count]=car
