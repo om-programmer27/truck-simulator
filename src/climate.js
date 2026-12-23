@@ -10,15 +10,11 @@ export function climate(out,mode,d){
   if(mode===0){
     // The last forest front clears as the road exits the canyon portal.
     // Mist arrives before the first drops. Pavement takes longer to dry.
-    rain=.867*front(d,4440,4690,4970,5310)
-       +.56*front(d,5760,6010,6510,6900)
-       +front(d,11970,12470,12750,13128)
-       +.39*front(d,18510,18780,19150,19660)
-    cover=.912*front(d,4110,4700,5150,5790)
-         +.665*front(d,5530,5950,6570,7380)
-         +.966*front(d,11580,12460,12750,13250)
-         +.475*front(d,18020,18610,19130,19890)
-    damp=1-.725*front(d,7800,9250,11450,12020)-.822*front(d,13128,14370,17900,18670)
+    rain=.66*front(d,2700,2910,3100,3400)
+       +.56*front(d,3780,4010,4170,4420)
+    cover=.64*front(d,2560,2880,3160,3450)
+         +.48*front(d,3800,4000,4180,4450)
+    damp=1-.822*front(d,4410,4900,6610,7120)
   }else if(mode===2){
     rain=1
     cover=.974

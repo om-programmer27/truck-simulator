@@ -4,7 +4,7 @@ import {biomeWeights} from './biomes.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 import {streamStone} from './creek.js'
-import {drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,random,noise,groundPoint,roadPoint,heading,grade,bank} from './route.js'
+import {creekStart,creekEnd,drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,random,noise,groundPoint,roadPoint,heading,grade,bank} from './route.js'
 
 import {cuts} from './verge-ground.js'
 import {underplant} from './underplant.js'
@@ -71,7 +71,7 @@ export function scatter(index){
     n+=STRIDE
   }
   // Protect the survey envelopes of the final promenade and the high lift.
-  const plaza=(d,l)=>l<0?d>=23882&&d<24132:d>=23947&&d<24018&&l<14
+  const plaza=(d,l)=>l<0?d>=8882&&d<9132:d>=8947&&d<9018&&l<14
   function tree(d,l,id,h,a,far=false){
     if(!far&&habitat.coast&&Math.abs(l-palmSite(16*Math.round(d/16)))<2.5)return
     if(Math.abs(l)<24&&ranges(d,towns,7))return
@@ -93,9 +93,9 @@ export function scatter(index){
     // The slipway and the sight line to the moored boats at Porto.
     if(d>=8660&&d<8886&&l<0)return
     // Keep tree trunks off the observatory terrace and the view from the bend.
-    if(d>=18210&&d<18254&&l<0||d>=18166&&d<18211&&l>0&&l<13)return
-    if(d>17060&&d<17220&&l<0)return
-    if(d>17175&&d<17485&&Math.abs((p.x-92.258)*.961262+(p.z+16393.312)*.275637)<(d>17420?16:11))return
+    if(d>=2210&&d<2254&&l<0||d>=2166&&d<2211&&l>0&&l<13)return
+    if(d>1060&&d<1220&&l<0)return
+    if(d>1175&&d<1485&&Math.abs((p.x+21.69248)*.961262+(p.z+1158.70382)*.275637)<(d>1420?16:11))return
     // A trunk resting on a steep face can expose a whole root fan.
     // Test the footprint against the very same two triangles as the bank.
     if(!far){
@@ -127,8 +127,8 @@ export function scatter(index){
     let l=s*(offset+footprint)+(s>0&&id<9?creekExtent(d)*(creekWidth(d)-4.993):0)
     if(h>.25)l+=s*signPocket(d,l,1.24*depth+.6*w,footprint*.937)
     if(cascadeClearing(d,l,Math.min(5.5,depth)))return
-    if(plaza(d,l)||s>0&&d>17269&&d<17286&&id<9)return
-    if(s<0&&d>17060&&d<17220&&h>1.14)return
+    if(plaza(d,l)||s>0&&d>1269&&d<1286&&id<9)return
+    if(s<0&&d>1060&&d<1220&&h>1.14)return
     const base=ground(d,l,-h*(s>0?.48:.411))
     const lower=ground(d,s*Math.max(4.619,Math.abs(l)-footprint*.679))
     if(base.y-lower.y>h*.823)base.y=lower.y+h*.716
@@ -217,7 +217,7 @@ export function scatter(index){
       put(16,p,u(.49,1.01),1,u(.739,1.83),-heading(d),u(.76,1.136),1,grade(d),bank(d)-.00234*l)
     }
   }
-  if(start<5296&&end>3688){
+  if(start<creekEnd&&end>creekStart){
     for(let i=start/2;i<end/2;i++){
       const {d,l,r,j,yaw,height,gloss}=streamStone(i)
       const ext=creekExtent(d)

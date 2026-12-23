@@ -9,7 +9,7 @@ function part(mesh,name){
   const g=mesh.geometry,u=mesh.parent.userData
   const hard=name==='hard',sign=name==='sign'
   const start=hard&&u.contour?u.worksFull:0
-  const size=hard?(u.contour||u.worksCount):sign?u.farCount:g.index.count
+  const size=hard?(u.contour||u.worksCount):sign?u.farCount:g.userData.full||g.index.count
   if(!size||hard&&g.attributes.position.version!==0)return null
   return {mesh,start,size}
 }

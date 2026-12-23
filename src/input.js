@@ -4,7 +4,7 @@ import {Feedback} from './feedback.js'
 
 const commands={
   Escape:'pause',KeyV:'photo',KeyH:'hud',KeyC:'camera',KeyP:'pilot',
-  KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift',
+  KeyM:'radio',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift',
   KeyT:'trailer',KeyU:'range',KeyJ:'jake',KeyK:'retarder',KeyL:'diffLock',
   KeyI:'highBeam',Comma:'signalLeft',Period:'signalRight',KeyY:'hazards',KeyO:'wipers'
 }
@@ -43,7 +43,7 @@ export class Input {
           app.action('pilot')
         }
         this.keys.add(code)
-      }else if(!e.repeat)app.action(code==='KeyI'&&e.shiftKey?'lowBeam':commands[code])
+      }else if(!e.repeat)app.action(code==='KeyM'&&e.shiftKey?'sound':code==='KeyI'&&e.shiftKey?'lowBeam':commands[code])
     })
     addEventListener('keyup',e=>this.keys.delete(e.code))
     addEventListener('pointerdown',e=>{

@@ -4,13 +4,12 @@ import {railKind,TIMBER,STONE} from './rails.js'
 import {railEye,railEnds,vergeItems,finishWorks} from './roadworks.js'
 import {beamProfile} from './road-hardware.js'
 import {nearestJoint} from './bays.js'
-import {palms} from './palms.js'
 import {markers} from './alpine.js'
 import {signAt} from './sign-sites.js'
 import {erect,finishKit} from './placards.js'
 import {cuts} from './scatter.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {CHUNK,drift,RAIL,groundPoint,roadPoint,bank,heading,grade,tunnels,ranges,bridges,towns,smooth} from './route.js'
+import {creekStart,creekEnd,CHUNK,drift,RAIL,groundPoint,roadPoint,bank,heading,grade,tunnels,ranges,bridges,towns,smooth} from './route.js'
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
@@ -257,8 +256,7 @@ export function roadData(start){
     })
   }
   for(let i=start;i<end;i+=2)fixtures(b,sig,i)
-  palms(b,start,end)
-  if(start<5296&&end>3688){
+  if(start<creekEnd&&end>creekStart){
     const stream=new Batch()
     creekMesh(stream,start,end)
     const packet=stream.packet()
@@ -271,6 +269,30 @@ export function roadData(start){
     if(packet)data.push({name,packet})
   }
   return data
+}
+
+// Keep both ends of each strip aligned across 80 m packet boundaries.
+// Reflection views can skip intermediate survey rows and every second
+// bank column. Reuse the original attributes and switch index ranges.
+function reducedGrid(packet,columns,panels,step,across){
+  const rows=packet.position.length/(3*columns*panels)
+  if(!Number.isInteger(rows)||rows<2)return
+  const full=packet.index.length
+  if(full!==panels*(rows-1)*(columns-1)*6)return
+  const count=panels*Math.ceil((rows-1)/step)*Math.ceil((columns-1)/across)*6
+  const indices=new packet.index.constructor(full+count)
+  indices.set(packet.index)
+  let i=full
+  for(let p=0;p<panels;p++)for(let y=0;y<rows-1;y+=step){
+    const start=(p*rows+y)*columns
+    const end=start+Math.min(step,rows-1-y)*columns
+    for(let x=0;x<columns-1;x+=across){
+      const right=Math.min(x+across,columns-1)
+      indices[i++]=start+x;indices[i++]=start+right;indices[i++]=end+x
+      indices[i++]=start+right;indices[i++]=end+right;indices[i++]=end+x
+    }
+  }
+  return indices
 }
 
 export function corridor(start,materials,data=roadData(start)){
@@ -291,7 +313,14 @@ export function corridor(start,materials,data=roadData(start)){
       g.userData.worksCount=packet.far
       g.userData.worksFull=packet.index.length
     }
-    if(packet.contour){
+    const grid=name==='hill'?reducedGrid(packet,cuts.length,2,2,2):
+      name==='stream'?reducedGrid(packet,19,1,4,3):null
+    if(grid){
+      const full=geometry.userData.full=packet.index.length
+      geometry.setIndex(new T.BufferAttribute(grid,1))
+      geometry.setDrawRange(0,full)
+      g.userData[name]=geometry
+    }else if(packet.contour){
       const index=new packet.index.constructor(packet.index.length+packet.contour.length)
       index.set(packet.index);index.set(packet.contour,packet.index.length)
       g.userData.contour=packet.contour.length

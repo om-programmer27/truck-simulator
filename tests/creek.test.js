@@ -4,26 +4,26 @@ import {Batch} from '../src/road.js'
 import {creekMesh,streamStone,joinCreek} from '../src/creek.js'
 import {CHUNK,creeks,creekHead,roadPoint} from '../src/route.js'
 
-test('Both streams carry water downhill from the surveyed mountain pools',()=>{
+test('The forest creek flows downhill past the waterfall',()=>{
   let stones=0
   for(const [a,b] of creeks){
-    assert(creekHead(b)>creekHead(a)+8)
+    assert(creekHead(a)>creekHead(b)+8)
     for(let d=a;d<b;d+=2){
       const rock=streamStone(Math.floor(d*.5))
       assert.deepEqual(rock,streamStone(Math.floor(d*.5)))
       assert(rock.d>=d&&rock.d<d+2)
       assert([9,10].includes(rock.j))
       assert(rock.l>5.64&&rock.r<=1)
-      assert(creekHead(rock.d+1.5)>creekHead(rock.d-1.5)-.003)
+      assert(creekHead(rock.d+1.5)<creekHead(rock.d-1.5)+.003)
       stones++
     }
   }
-  assert(stones>600)
+  assert.equal(stones,creeks.reduce((n,[a,b])=>n+(b-a)/2,0))
 })
 test('Adjoining stream meshes share their entire edge, normal and current field',()=>{
   const keys=['position','normal','uv','tone']
   let seams=0,count=0,rough=0,smooth=0,deflected=0
-  for(let start=3600;start<5360;start+=CHUNK){
+  for(let start=0;start<=creeks.at(-1)[1]+CHUNK;start+=CHUNK){
     const data=new Batch()
     creekMesh(data,start,start+CHUNK)
     if(!data.pos.length)continue
@@ -53,6 +53,6 @@ test('Adjoining stream meshes share their entire edge, normal and current field'
       count++
     }
   }
-  assert(seams>=14&&count>44000)
-  assert(rough>800&&smooth>19000&&deflected>400)
+  assert(seams>=11&&count>34000)
+  assert(rough>600&&smooth>14000&&deflected>300)
 })

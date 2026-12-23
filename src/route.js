@@ -1,23 +1,17 @@
-import {biomeWeights} from './biomes.js'
+import {ZONE,biomes,biomeWeights} from './biomes.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
-export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-export const sections=[
-  {name:'Lago di Sera',label:'Lakeside',start:0},
-  {name:'Bosco Verde',label:'Old forest',start:4000},
-  {name:'San Luca',label:'The villages',start:8000},
-  {name:'Val di Rocca',label:'Upper valley',start:12000},
-  {name:'Passo delle Aquile',label:'Mountain pass',start:16000},
-  {name:'Costa d’Oro',label:'Sunset coast',start:20000}
-]
-export const finishName='Punta Stella'
-export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
-export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
-export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
-export const creeks=[[3720,4676],[4968,5264]]
-export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
+export const STAGE=ZONE, LENGTH=STAGE*biomes.length, CHUNK=80, PAVE=4.25, RAIL=4.68
+const places=['Passo delle Aquile','Bosco Verde','Val di Rocca','Costa d’Oro']
+export const sections=biomes.map(({start,name},i)=>({start,name:places[i],label:name}))
+export const finishName='Porto Stella'
+export const tunnels=[[312,720],[2856,3016],[5800,5944],[7960,8152]]
+export const bridges=[[1832,2144],[5104,5456],[7520,7704],[8592,8792]]
+export const towns=[[6112,6320],[8232,8472]]
+export const creeks=[[3240,4160]]
+export const forests=[[190,278],[802,1020],[2152,2800],[3040,4504],[4672,4856],[5504,5672],[6448,6656],[7064,7304]]
 export const ranges=(d,arr,pad=0)=>{
   for(let i=0;i<arr.length;i++){
     const a=arr[i]
@@ -64,40 +58,65 @@ const pad=1600, size=LENGTH+pad*2+10
 const X=new Float64Array(size), Z=new Float64Array(size), Y=new Float64Array(size),
       A=new Float64Array(size), K=new Float64Array(size), S=new Float64Array(size), B=new Float64Array(size)
 const elevation=[
-  [-1700,48],[-200,68],[0,62],[181,55],[530,61],[1130,85],[1600,67],[2270,34],[2690,25],[2970,39],[3500,20],[4040,38],
-  [4700,71],[4960,68],[5540,95],[5910,121],[6400,99],[6760,103],[7350,57],[7800,26],[8400,11],[8750,24],[9170,29],[9610,18],[10106,36],[10740,62],[11060,65],[11450,88],[11720,79],[12410,117],
-  [13190,174],[13600,185],[14180,217],[14600,198],[15500,267],[15940,289],[16380,322],[16700,338],[17440,354],[18000,326],[18300,301],[18880,278],[19400,242],[19770,214],[20100,222],[20600,184],[21030,163],[21440,135],[22040,119],[22540,83],[23010,75],[23400,47],[23870,58],[24180,65],[25700,72]
+  [-1700,206],[-500,267],[-60,289],[380,322],[700,338],[1440,354],[2000,326],[2300,301,-48/880],
+  [2720,276],[3160,248],[3500,222],[3810,196],[4190,174],[4600,185],
+  [5180,217],[5600,198,50/1320],[5820,204],[6290,178],[6720,147],[7040,119,-52/1100],
+  [7540,83],[8010,75],[8400,47],[8870,58],[9180,65],[10700,72]
 ]
+// Keep the fine vertical profile of each surveyed viaduct and its approaches.
+function relief(d){
+  return 1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
+}
 function sampleSpline(points,d,i){
   const [a,y]=points[i], [b,t]=points[i+1], [c,r]=points[Math.max(0,i-1)], [e,q]=points[Math.min(i+2,points.length-1)]
   const f=(d-a)/(b-a)
-  const m0=(t-r)*(b-a)/(b-c),m1=(q-y)*(b-a)/(e-a)
+  // Optional surveyed grades lock the approach tangents where a new climb joins a deck.
+  const m0=(points[i][2]??(t-r)/(b-c))*(b-a),m1=(points[i+1][2]??(q-y)/(e-a))*(b-a)
   return mix(y,t,f*f*(3-2*f))+f*(1-f)*((1-f)*m0-f*m1)
 }
-const initHeading=[[-1700,0],[-440,-.16],[-189,.31],[-76,-.028],[-12,-.009],[5,.007],[73,.395],[105,.48],[190,-.281],[235,-.336],[317,.385],[376,.416],[468,-.174],[552,-.465],[661,.199],[721,.192],[851,-.354],[999,-.196]]
+// Retain the pass switchbacks, forest bends, valley colonnade and final
+// coastal approach at their original radii. Long tangents join the surveys.
+const nodes=[
+  [-1700,0],[-1364.2509,-0.3382123],[-1276.826,0.5360365],[-1164.3403,0.4186194],
+  [-1065.6757,-0.5680273],[-991.686,-0.4173969],[-954.1156,-0.39444],[-875.818,0.3009237],
+  [-684.5209,-0.7126918],[-540.4795,0.727722],[-446.9718,-0.2073548],[-346.1455,-0.0239815],
+  [-207.6202,0.4559234],[-108.8591,0.1119405],[-23.6254,-0.0985712],[4.8474,-0.0931497],
+  [148.6188,-0.0232504],[214.7091,0.3720193],[341.4515,-0.379755],[480.5126,0.6678863],
+  [617.4393,0.066253],[703.5729,-0.3621422],[786.657,0.3021487],[850.4506,-0.1880799],
+  [883.4768,-0.1777355],[985.15,0.4924509],[1096.7906,-0.8056953],[1182.8672,-0.4954856],
+  [1222.5054,-0.4682339],[1329.6332,0.7083936],[1449.0307,-0.6799493],[1547.4942,0.4649754],
+  [1675.6749,-0.4895464],[1777.7967,0.6979169],[1863.1208,-0.2942238],[1916.9797,-0.2780415],
+  [2007.9871,0.7801847],[2134.4055,-0.6897964],[2165.0906,-0.6518576],[2272.0989,0.592425],
+  [2453.7637,0.4601908],[2488.7552,0.4348803],[2610.8876,-0.2072427],[2768.6001,-0.3445404],
+  [2878.8432,0.5897235],[2994.6578,0.0524618],[3044.9774,0.0495764],[3238.7128,-0.1304989],
+  [3343.4707,0.4464762],[3466.6566,-0.4841029],[3593.359,0.5896459],[3622.1466,0.5572153],
+  [3754.9152,-0.3084305],[3957.1758,0.5468253],[4084.5731,0.1999338],[4198.234,-0.6229298],
+  [4287.7663,-0.4833894],[4383.2963,0.4094139],[4530,-.19],[4640,.21],
+  [4751.35,-0.1828682],[4916.3921,0.3430572],[5085.1102,-0.2217489],[5212.4231,0.3411016],
+  [5311.8017,-0.5123494],[5492.9953,-0.3712817],[5635.7491,-0.3382123],[5723.174,0.5360365],
+  [5835.6597,0.4186194],[5934.3243,-0.5680273],[6008.314,-0.4173969],[6045.8844,-0.39444],
+  [6140,0.39],[6250,0.41],[6410,-0.49],[6620,-0.48],
+  [6740,0.13],[6814.7941,0.3925768],[6932.8912,-0.2363046],[6967.4608,-0.2233079],
+  [7049.7142,-0.1751483],[7156.3514,0.5347654],[7281.902,-0.2074059],[7316.7674,-0.1959986],
+  [7441.2052,0.5503916],[7550.6266,-0.3559293],[7739.8599,0.4950363],[7921.2928,-0.4993482],
+  [8065.8307,0.5496405],[8172.3469,-0.1585224],[8256.8257,0.3167824],[8352.4527,-0.2694539],
+  [8403.097,-0.2546339],[8518.7323,0.3136405],[8559.5956,0.2963902],[8719.3922,-0.5167772],
+  [8819.375,0.0036796],[8937.398,-0.2519944],[9027.7171,-0.2736442],[9072.2918,-0.2585938],
+  [9158.5178,0.3884196],[9242.3754,-0.1739263],[9348.0431,0.2831199],[9452.9741,-0.279287],
+  [9536.7088,0.4210466],[9626.782,-0.3904236],[9715.5495,-0.0491127],[9826.1006,0.2958552],
+  [9913.3342,-0.4643322],[9948.5708,-0.4387939],[10081.3366,0.6340504],[10216.6549,-0.5850329],
+  [10327.2874,-0.4969455],[10440.5799,0.4697568],[10555.2224,-0.3732889],[10766.2063,0.0694548]
+]
 function buildPath(){
-  const nodes=initHeading.slice()
-  const rng=random(0xd66e21)
-  let d=999,a=-.196
-  while(d<LENGTH+pad+20){
-    const sec=stageAt(d)
-    const twist=[.9,.93,.84,1.04,1.16,.90][sec]
-    const b=rng()>.73?a*.48+(rng()-.5)*.51:-Math.sign(a||1)*(.15+rng()*.57)*twist
-    const span=Math.max(Math.abs(a-b)*[118,107,132,100,86,111][sec],(74+rng()**2*125)/twist)
-    d+=span
-    nodes.push([d,b]);a=b
-    if(rng()<.21){
-      d+=28+26*rng()
-      a*=.945; nodes.push([d,a])
-    }
-  }
   let gi=0,hi=0
   for(let i=0;i<size;i++){
     const d=i-pad
     while(d>nodes[gi+1][0])gi++
     while(d>elevation[hi+1][0])hi++
     A[i]=sampleSpline(nodes,d,gi)
-    Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
+    const ripple=d<4500?mix(relief(d+16000),relief(d+9000),smooth(2400,4400,d))
+      :mix(relief(d+9000),relief(d+15000),smooth(5600,6700,d))
+    Y[i]=sampleSpline(elevation,d,hi)+ripple
     if(i>0){
       const theta=(A[i-1]+A[i])*.5
       const len=Math.sqrt(1-(Y[i]-Y[i-1])**2)
@@ -129,6 +148,7 @@ export function sidePoint(d,l,h=0,target=new Vector3()){
   target.x+=l-limited
   return target
 }
+export const creekStart=creeks[0][0]-32, creekEnd=creeks.at(-1)[1]+32
 export const creekExtent=d=>blend(d,creeks,31)
 export const creekWidth=d=>10.84+1.38*noise(d*.034,932)+.516*noise(d*.093,388)
 // Sample the longitudinal profile through a monotone warp. Closely
@@ -137,11 +157,11 @@ export const creekHead=d=>altitude(d+1.538*Math.sin(.45*d)+.171*Math.sin(1.34*d)
 // Uneven banks left by the plough. Their height also controls the snow
 // coverage in the ground material. Keep the kerbs and bridge joints clear.
 export function drift(d,l){
-  if(d<5516||d>5860)return 0
+  if(d<816||d>1160)return 0
   const width=Math.abs(l)
   if(width<4.53||width>8.38)return 0
   const verge=smooth(4.53,5.25,width)*(1-smooth(5.41,8.38,width))
-  const line=smooth(5516,5610,d)*(1-smooth(5740,5860,d))*(1-blend(d,bridges,35))
+  const line=smooth(816,910,d)*(1-smooth(1040,1160,d))*(1-blend(d,bridges,35))
   const pile=noise(d*.056,Math.sign(l)*8+.047*width)+.313*noise(d*.311,l*.651)
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
 }
@@ -211,7 +231,7 @@ export function terrainHeight(d,l){
     height+=rocky+.14*noise(d*.24,l*.2)
     height+=smooth(.6,10,a)*cliff*11.6
     height=mix(height,Math.max(0,a-14)*1.07+.01+rocky*.16,village)
-    if(d>3686&&d<5296&&l<21){
+    if(d>creekStart&&d<creekEnd&&l<21){
       const ext=creekExtent(d)
       if(ext>0){
         const end=creekWidth(d)

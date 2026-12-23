@@ -76,7 +76,8 @@ void main(){
         float handoff=smoothstep(12.*woodScale,19.*woodScale,dist+.229*phase);
         float extent=passId>1.5?126.:woodRange.w;
         float fade=1.-smoothstep(.793*extent,extent,dist);
-        keep=proxy?-max(float(distant),handoff)*fade:1.-handoff;
+        // Side views use the full near crown card instead of 3D branches.
+        keep=passId>3.5?-fade:proxy?-max(float(distant),handoff)*fade:1.-handoff;
       }else{
         float farMix=smoothstep(woodRange.y,woodRange.z,dist+phase);
         if(proxy){
@@ -150,7 +151,7 @@ void main(){
     // Keep host surfaces and their pinned ivy on the same transform.
     gl_Position=projectionMatrix*(viewMatrix*vec4(P,1.));
   #else
-    // Preserve the smaller branch motion even 24 km from the origin.
+    // Preserve the smaller branch motion even at the end of the route.
     vec3 eyeRelative=mat3(viewMatrix)*((q-cameraPosition)+local);
     gl_Position=projectionMatrix*vec4(eyeRelative,1.);
   #endif

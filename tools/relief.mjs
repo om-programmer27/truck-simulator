@@ -1,6 +1,7 @@
 // Generate the relief plate from the same world survey as the drivable road.
 // Each sample is 3.2 metres wide. The route and needle are never baked in.
-import {altitude,roadPoint,sidePoint,heading,terrainHeight,forests,towns,tunnels,bridges,creeks,ranges,noise,smooth,clamp,mix} from '../src/route.js'
+import {biomeWeights} from '../src/biomes.js'
+import {LENGTH,altitude,roadPoint,sidePoint,heading,terrainHeight,forests,towns,tunnels,bridges,creeks,ranges,noise,smooth,clamp,mix} from '../src/route.js'
 import {extent} from '../src/chart-extent.js'
 import {Vector3} from 'three'
 import {spawnSync} from 'node:child_process'
@@ -12,10 +13,12 @@ const {min,max,sin,cos,abs,sqrt}=Math
 const center=new Vector3(),p=new Vector3()
 // Parameterise each east/west line so the road offset is measured in the
 // plane of its actual bank. This also preserves the outline of each cutting.
-let along=25480
+const regions=[]
+let along=LENGTH+1480
 for(let j=0;j<h;j++){
   const z=j*k+z0
   while(roadPoint(along,0,0,center).z<z&&along>-1500)along-=1
+  regions.push(biomeWeights(along))
   const roadX=center.x
   const wet=ranges(along,bridges),town=ranges(along,towns),creek=ranges(along,creeks)
   const bore=ranges(along,tunnels),wood=ranges(along,forests)
@@ -72,7 +75,10 @@ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     g=(114-36*forest+46*pale)*shade
     b=(69-12*forest+53*pale)*shade
     const village=kind===3&&a>3?1:0
-    const snow=smooth(330,407,a+54*m+24*m3+6*sand)*smooth(15302,17305,-z)*smooth(18451,17465,-z)
+    const {alpine,valley}=regions[j]
+    const snow=alpine*smooth(265,348,a+54*m+24*m3+6*sand)
+    r*=1+.35*valley
+    b*=1-.24*valley
     if(village){
       const brick=noise(Math.floor((x+.4*z)/8),Math.floor((z-x*.4)/9))
       r+=64+67*brick;g+=39+44*brick;b+=35+34*brick

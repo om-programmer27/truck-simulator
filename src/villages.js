@@ -1,6 +1,6 @@
 // Lago di Sera towns. The authored kit and its atlas live in art/Villages.blend.
 // Each street block has one draw per pass. Merge the models on demand so the
-// rest of the 24 km drive never pays for a full town's detailed geometry.
+// rest of the 9 km drive never pays for a full town's detailed geometry.
 import * as T from 'three'
 import {binary} from './asset.js'
 import {materialImage} from './surface-images.js'
@@ -187,10 +187,9 @@ const region=[
   ['Fiori','Belvedere','Rosa','Alba','DuePini','Pane','Luna','Sole','Gelato']
 ]
 const closeOnly=new Set(['menu','bicycle','market','cafe','planter','bench','leaves','drain'])
-const plaza=[null,{d:3361,side:1,tower:true},{d:8217,side:-1,chapel:true,tower:true},null,
-  {d:10921,side:1,chapel:true},null,null,null,{d:21772,side:-1,tower:true},null]
-const gateway=[null,null,8417,null,null,null,null,null,null,null]
-const marketPlots=[2245,3359,8127,8318,10796,21665]
+const plaza=[null,{d:8341,side:1,tower:true}]
+const gateway=[null,null]
+const marketPlots=[6200,8339]
 const density=[.43,.58,.72,.44,.53,.27,.25,.19,.52,.33]
 const pavement=l=>.124+clamp((Math.abs(l)-4.616)*.037,0,.202)
 const tintOptions=[cm(1),cm(.923,.976,.998),cm(.998,.912,.832),cm(.846,.861,.875),cm(1.034,.976,.963),cm(.961,.914,.889)]
@@ -436,7 +435,7 @@ function roadside(start,end,id){
   const pick=list=>list[Math.floor(rng()*list.length)]
   const church=plaza[id],gate=gateway[id]
   const neighbors=[]
-  const festoon={0:2266,2:8182,4:10803,8:21664}[id]
+  const festoon={0:6210}[id]
   const beforeGate=(d,margin)=>gate&&Math.abs(gate-d)<margin
   const marker=(d,s,margin)=>s===1&&Math.abs(8000-d)<margin
   const place=(name,d,s,l,h=pavement(l),a=0,tone=cm(1),sx=1,sy=1,sz=1)=>

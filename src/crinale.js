@@ -57,7 +57,7 @@ const vertex=biomeVertex+/*glsl*/`
     // The overlap is buried inside the surveyed hill. At the approach
     // end, well beyond the marked road, let the last ridge meet the sea.
     float inside=smoothstep(.685,.875,fade);
-    float terminal=1.-smoothstep(1340.,1585.,max(-survey,survey-24000.));
+    float terminal=1.-smoothstep(1340.,1585.,max(-survey,survey-${LENGTH}.));
     p.y=mix(-9.,p.y-.528,inside*terminal);
     P=p;N=normal;station=abs(along);
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);

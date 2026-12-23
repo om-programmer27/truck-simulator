@@ -380,15 +380,15 @@ export function rivaSites(whole=false){
 // independently from the first headland. A shared station seed prevents
 // an extra sapling on one cliff from changing the rest of the coast.
 function bluffs(sample,put,p,n,rock,spray,grove){
-  const special=(d,a)=>d>=23808||d>=8570&&d<=9041||d>=18058&&d<=18398||
-    d>=16994&&d<=17526||a<52&&(ranges(d,towns,18)||ranges(d,bridges,14))
+  const special=(d,a)=>d>=8808||d>=8570&&d<=9041||d>=2058&&d<=2398||
+    d>=994&&d<=1526||a<52&&(ranges(d,towns,18)||ranges(d,bridges,14))
   const valid=(d,a)=>d>shoreEnd&&a>26&&a<=157&&!special(d,a)
   for(let base=shoreEnd;base<LENGTH-142;base+=8){
     const r=random(31981+base*167)
     const head=blend(base,tunnels,91)
     const wood=blend(base,forests,70)
     const high=smooth(485,620,altitude(base))
-    const warm=smooth(19203,20712,base)
+    const warm=smooth(6625,6875,base)
     if(ranges(base,bridges,5))continue
     for(let i=0;i<13;i++){
       const d=base+8*r(),a=28.74+(i+r())*9.38

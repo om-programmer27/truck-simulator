@@ -5,6 +5,7 @@
 import * as T from 'three'
 import {binary} from './asset.js'
 import {blend,forests,heading,roadPoint,smooth,terrainHeight} from './route.js'
+import {biomeWeights} from './biomes.js'
 import {common} from './light.js'
 import {cuts} from './scatter.js'
 
@@ -100,7 +101,7 @@ export async function loadIvy(u){
   function update(nature,d,orbit=false){
     const eye=u.eyePos.value
     const density=Math.min(1,Math.max(.7,nature.density??1))
-    if(d>14960&&d<19860){
+    if(d<1460){
       root.visible=false
       geometry.setDrawRange(0,0)
       previousSurvey=-Infinity
@@ -286,8 +287,9 @@ function sample(seed,id){
 function season(d,wood){
   // Sparse growth near exposed coastlines, with a continuous retreat
   // below both snow lines. The shade under old trees favours longer vines.
-  const temperate=1-smooth(13810,14910,d)+smooth(19910,20590,d)
-  const banks=d<3990?.797:d<8280?.692:d<14000?.697:.451
+  const {alpine,forest,valley,coast}=biomeWeights(d)
+  const temperate=1-alpine
+  const banks=forest*.797+valley*.697+coast*.451
   return temperate*Math.min(.937,banks+.238*wood)
 }
 

@@ -12,9 +12,9 @@ const {cos,sin,abs,min,max}=Math
 export const envelopes=[[.759,.659,.769],[.596,.646,.824],[.686,.425,.932]]
 function openBank(d,side){
   if(ranges(d,bridges,28)||ranges(d,tunnels,9)||ranges(d,towns,7.5))return false
-  if(d>16708&&d<18378)return false
-  if(side<0)return !(d>8657&&d<8890||d>23878&&d<24135)
-  return d<23944||d>24021
+  if(d>708&&d<2378)return false
+  if(side<0)return !(d>8657&&d<8890||d>8878&&d<9135)
+  return d<8944||d>9021
 }
 
 export function footholds(index,ground,plant,trees){

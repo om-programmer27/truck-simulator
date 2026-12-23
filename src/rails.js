@@ -10,7 +10,7 @@ export function railKind(d,side){
   const bridge=ranges(d,bridges,3),village=ranges(d,towns)
   if(bridge)return STEEL
   if(side>0&&creekExtent(d)>.413)return TIMBER
-  if(village||side<0&&d>=23920&&d<24104)return 0
+  if(village||side<0&&d>=8920&&d<9104)return 0
   if(side>0&&blend(d,forests,28)<=.61)return 0
   // Choose whole 40 m runs to avoid isolated posts inside a blend.
   const at=Math.floor(d/40)*40+20

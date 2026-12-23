@@ -77,7 +77,7 @@ for(let d=0;d<=LENGTH;d+=CHUNK){
   const soil=world.get('soil',c)
   add('SoilMs',performance.now()-t,d)
   assert(soil.pixels instanceof Uint8Array)
-  for(let m=d;m<d+CHUNK;m++){
+  for(let m=d;m<Math.min(d+CHUNK,LENGTH);m++){
     const p=roadPoint(m)
     add('Length1m',p.distanceTo(roadPoint(m+1)),m)
     add('Altitude',altitude(m),m);add('Grade',grade(m),m)
@@ -91,7 +91,7 @@ for(let d=0;d<=LENGTH;d+=CHUNK){
   for(const m of active){
     nature.view=profiles[m.profile]
     nature.density=nature.view.density
-    for(let approach=d;approach<d+CHUNK;approach+=10){
+    for(let approach=d;approach<Math.min(d+CHUNK,LENGTH);approach+=10){
       t=performance.now()
       nature.populate(approach,true,m.orbit||false,m.driver||false,camera)
       add('SelectionMs',performance.now()-t,approach)

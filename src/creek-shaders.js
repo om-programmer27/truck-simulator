@@ -1,4 +1,4 @@
-// Bosco Verde. Stations increase upstream. Flow goes towards the viewer
+// Bosco Verde. Stations increase downstream. Flow follows the road
 // on the descent from the glacier, slowing in the lee of each rock.
 import {IMPACT,FALL} from './falls-site.js'
 import {soilGLSL} from './soil-view.js'
@@ -7,7 +7,7 @@ export const ripple=/*glsl*/`
 #ifdef BROOK
   uniform float clock;
   float elevation(vec2 at, vec3 current){
-    vec2 p=at-vec2(8.,4096.);
+    vec2 p=vec2(at.x-8.,4096.-at.y);
     // Wave periods and speeds differ along and across the current. Time
     // rates are integer turns in a complete 2048 s clock period.
     float a=sin(dot(p,vec2(1.233,3.396))+clock*(1460.*.003067961576));
@@ -51,7 +51,7 @@ void main(){
   float sh=surfaceLight(P,n);
   float wake=paint.r;
   float shoal=paint.b;
-  vec2 uv=coord-vec2(8.,4096.);
+  vec2 uv=vec2(coord.x-8.,4096.-coord.y);
   vec2 landing=coord-vec2(${IMPACT},${FALL}.);
   float radius=length(landing*vec2(1.13,.584));
   float spray=1.-smoothstep(.737,2.671,radius);

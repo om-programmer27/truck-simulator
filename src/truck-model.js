@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {asset} from './asset.js'
 import {TRUCK} from './truck-spec.js'
@@ -57,7 +58,24 @@ function splitFrame(part,trailer){
   trailer.add(back)
 }
 
-// Load the supplied scene once. Keep its individual meshes and share
+// GLTF exports one primitive per finish. The truck shader reads finish
+// per vertex, so a rigid part needs only one draw. Keep each named pivot
+// (especially each axle) independent and share its buffers across trucks.
+function batchPart(part){
+  if(part.children.length<2||!part.children.every(o=>o.isMesh&&o.visible&&o.geometry.index))return
+  const geometries=part.children.map(o=>{
+    const g=o.geometry
+    for(const name in g.attributes)if(!['position','normal','finish'].includes(name))g.deleteAttribute(name)
+    o.updateMatrix()
+    return g.applyMatrix4(o.matrix)
+  })
+  const mesh=new T.Mesh(mergeGeometries(geometries),part.children[0].material)
+  mesh.name=part.name+' finishes'
+  part.clear()
+  part.add(mesh)
+}
+
+// Load the supplied scene once. Keep its moving assemblies and share
 // immutable buffers across the three selectable powertrains.
 export async function loadTruckGLTF(url='./Truck.glb'){
   const {scene}=await new GLTFLoader().loadAsync(asset(url))
@@ -131,6 +149,9 @@ export async function loadTruckGLTF(url='./Truck.glb'){
     wheels[2*axle+Number(side>0)]={part,x,z,axle}
   }
   if(wheels.includes(null))throw Error('Incomplete wheel assemblies in '+url)
+  for(const part of scene.children)batchPart(part)
+  for(const part of trailer.children)batchPart(part)
+  for(const wheel of wheels)batchPart(wheel.part)
   const wipers=truckWiperLayout()
   return {...TRUCK,frontRadius:radius,isTruck:true,lite:false,scene,trailer,wheels,wipers}
 }
@@ -164,6 +185,26 @@ function buildHitch(motor,pivot){
     box(gear,'Foot collar',x,-h+.088,1.18,.175,.068,.17,4)
   }
   return gear
+}
+
+// The asphalt samples blurred mip levels. Retain each hub transform,
+// but give the puddle pass a tyre silhouette in place of nuts and treads.
+function wetTyre(width){
+  const g=new T.CylinderGeometry(TRUCK.radius,TRUCK.radius,width,20).rotateZ(Math.PI/2)
+  const finish=new Uint8Array(g.attributes.position.count*2)
+  for(let i=0;i<finish.length;i+=2){finish[i]=3;finish[i+1]=211}
+  g.setAttribute('finish',new T.BufferAttribute(finish,2))
+  return g
+}
+const frontTyre=wetTyre(.35),dualTyre=wetTyre(.67)
+export function reflectionWheels(car){
+  for(let i=0;i<car.rims.length;i++){
+    const wheel=car.rims[i]
+    wheel.traverse(o=>o.layers.disable(8))
+    const tyre=new T.Mesh(i<2?frontTyre:dualTyre,car.material)
+    tyre.layers.set(8)
+    wheel.add(tyre)
+  }
 }
 
 export function attachTruck(motor){

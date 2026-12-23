@@ -3,10 +3,9 @@
 import * as T from 'three'
 import {binary} from './asset.js'
 import {materialImage} from './surface-images.js'
-import {heading,roadPoint} from './route.js'
+import {LENGTH as FINISH,heading,roadPoint} from './route.js'
 import {common} from './light.js'
 
-const FINISH=24000
 const ROTATION_RATE=2*Math.PI/10.8
 
 // STL1 batches retain their positions in the local finish tangent frame.

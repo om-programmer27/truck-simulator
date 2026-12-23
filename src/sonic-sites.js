@@ -7,7 +7,7 @@ import {streamStone} from './creek.js'
 import {sampleCarrier} from './funivia.js'
 
 const {abs,cos,sin,hypot,min,max,floor}=Math
-const stays=[768,874,978,20662,20788,20914,23642,23742]
+const stays=[8642,8742]
 
 // Convert a rope support's horizontal coordinate to the exact distance
 // along the hanging rope. Each grip crosses both banks once per circuit.
@@ -71,13 +71,13 @@ export class Roadside{
 
     // Sound from the shore spreads along the downhill edge. Woods and
     // buildings mask the distant wash until a gap opens up at a bridge.
-    const coast=smooth(20900,23650,d)
-    const lake=smooth(3700,3520,d)+smooth(7352,7480,d)*smooth(12480,12320,d)
+    const coast=smooth(6625,6875,d)
+    const lake=smooth(4500,5000,d)*smooth(6750,6500,d)
     if(lake||coast){
       const water=max(coast,.62*smooth(95,21,height)*lake)
       const cover=1-.914*forest-.71*state.village
       const angle=.873*water*cover*smooth(.1,.284,cover)
-      const point=smooth(23770,23970,d)
+      const point=smooth(8770,8970,d)
       p[46]=near*(angle+.18*point+.154*bridge*water)
       p[43]=-(.48+.165*point)*this.right
     }
@@ -98,7 +98,7 @@ export class Roadside{
     const d=s.d,center=floor(d*.5)
     const width=creekWidth(d)-5.73,dx=5.73+width*.47-s.l
     const dy=altitude(d)+1.4-creekHead(d)
-    const flow=clamp((creekHead(d+.571)-creekHead(d-.571))*5.04,0,1)
+    const flow=clamp((creekHead(d-.571)-creekHead(d+.571))*5.04,0,1)
     // Select the strongest local whitewater from the same exposed stones
     // used for the foam. Cache one new stone per two metres of travel.
     let spray=0,radial=0,pan=0

@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {LightRig,snapShadow} from '../src/light.js'
 import {Optics} from '../src/optics.js'
-import {roadPoint} from '../src/route.js'
+import {LENGTH,roadPoint} from '../src/route.js'
 
 const near=(x,y,tol=1e-8)=>assert(Math.abs(x-y)<tol,'Expected '+y+', got '+x)
-test('Moving the cached light preserves a common texel grid across the 24 km course',()=>{
+test('Moving the cached light preserves a common texel grid across the course',()=>{
   const rig=new LightRig({})
   const camera=new T.OrthographicCamera(-55,55,33,-33,1,238)
   for(const style of ['afternoon','sunset']){
     rig.style=style
-    for(let d=0;d<24000;d+=201.311){
+    for(let d=0;d<LENGTH;d+=201.311){
       rig.update(d,0)
       const dir=rig.u.sun.value.clone()
       dir.y=style==='afternoon'?.537:.354
@@ -72,7 +72,7 @@ test('A shaft in either shadow map samples the identical point in the world',()=
   const eye=new T.PerspectiveCamera(54,16/9,.222,6600),body=new T.Group()
   const light=new T.OrthographicCamera(-55,55,33,-33,1,238)
   const point=new T.Vector3(-3.2,2.1,-34)
-  for(const d of [23.617,4139.38,5148.71,23086.21]){
+  for(const d of [23.617,4139.38,5148.71,LENGTH-913.79]){
     eye.position.copy(roadPoint(d,1.71,2))
     eye.lookAt(roadPoint(d+23,0,1.7));eye.updateMatrixWorld()
     for(const [key,offset] of [['shadeVP',28],['shadeLastVP',7.9]]){
@@ -99,10 +99,10 @@ test('Temporal history reprojection follows the car independently of the road',(
   filter.resize(1580,889)
   const body=new T.Group()
   const u=filter.u
-  const mark=roadPoint(23950,1,1.3),local=new T.Vector3(.97,.42,1.36)
+  const mark=roadPoint(LENGTH-50,1,1.3),local=new T.Vector3(.97,.42,1.36)
   let a,b
   for(let i=0;i<40;i++){
-    body.position.copy(roadPoint(23920+.61*i,1.31))
+    body.position.copy(roadPoint(LENGTH-80+.61*i,1.31))
     body.rotation.y=.27+Math.sin(.21*i)*.14
     body.updateMatrixWorld()
     eye.position.copy(body.position).add(new T.Vector3(-.86,2.4,6))
@@ -133,7 +133,7 @@ test('The mountain sky stays on its angular ray while the car accelerates, pitch
   const sky=new T.Vector4(-.44,.185,-.83,0)
   let last
   for(let i=0;i<80;i++){
-    const d=i>41?23218+i*2.7:i*i*.11
+    const d=i>41?LENGTH-782+i*2.7:i*i*.11
     eye.position.copy(roadPoint(d,1.56,2))
     eye.rotation.set(-.119+.051*Math.sin(.165*i),-.27+.22*Math.cos(i*.2),.052*Math.sin(.41*i),'YXZ')
     eye.fov=49.4+5.6*i/80

@@ -13,7 +13,7 @@ function createCar(rng,d,dir){
   // Four everyday bodies and one heavier commercial slot, equally likely.
   const type=roadTypes[Math.floor(rng()*roadTypes.length)]
   const {id,variant}=type
-  const speed=type.heavy?12.5+rng()*4.4:15.5+rng()*6.8
+  const speed=type.heavy?19+rng()*3:21+rng()*5
   return {
     id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:roadPaint(type,rng()),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
@@ -104,9 +104,9 @@ function plan(s){
     const direction=t.sign
     const radius=abs(curve(t.d+direction*22))
     const heavy=roadType(t)?.heavy
-    const gentle=sqrt((heavy?2.45:3.65)/max(.001,radius))
+    const gentle=sqrt((heavy?3.8:4.6)/max(.001,radius))
     const variation=(heavy ? .65 : 1.32)*sin(t.phase+t.d*.00631)
-    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?(heavy?12.6:14.4):24)
+    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?(heavy?15:16.5):26)
     let lane=2.033+.103*sin(t.phase+t.d*.0231)
     for(const lead of list){
       if(lead===t||!lead.active)continue
@@ -179,7 +179,7 @@ function passCandidate(s,blocked,grip){
 function cruisePlan(s){
   let target=ranges(s.d,towns,55)?18.9:33.92
   // Leave traction for steering while slowing a loaded truck on a descent.
-  const limit=3.9*s.car.grip
+  const limit=4.45*s.car.grip
   target=speedForRoute(s.d,1,7,267,limit,target,2.2)
   let blocked=null
   for(const car of s.nearby){

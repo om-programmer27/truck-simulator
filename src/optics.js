@@ -275,7 +275,9 @@ const final=/*glsl*/`
     volume*=(1.-smoothstep(.397,.764,sm.a))*(1.-weatherRain);
     c=mix(c,sunTint*1.26,volume);
     c+=sunTint*volume*.221;
-    c+=sunTint*beams*(.425+exp(-d*3.35)*1.11);
+    // Reuse the occlusion-aware light shaft mask for a small solar halo.
+    float halo=aura.a*air*(1.-inside)*(1.-weatherRain)*smoothstep(.3,.8,lightUV.z);
+    c+=sunTint*(beams*(.425+exp(-d*3.35)*1.11)+.061*halo*exp(-d*13.));
     c+=vec3(1.,.968,.932)*(.093*aura.rgb+.052*glow)*(1.-.581*backlight);
     c+=vec3(1.,.046,.009)*(.482*lightRed+.347*hot);
     c+=vec3(.17,.18,.146)*hot*max(.0,c.r-.6);
@@ -285,11 +287,12 @@ const final=/*glsl*/`
     c+=vec3(.009,.011,.016)*(1.-smoothstep(.08,.51,y));
     c=mix(vec3(lum(c)),c,.944+.062*dusk-.091*weatherRain);
     c*=1.033-.479*vig;
-    // Compress the bright shoulder after glare without tinting the red LEDs.
-    float broad=lum(c);
-    float excess=max(0.,broad-.746);
-    float compressed=.311*excess/(.311+excess*.771);
-    c*=1.-(excess-compressed)*.854/max(.001,broad);
+    // ACES filmic fit on linearised luminance. The custom materials are
+    // display-referred, so grade once here, after bloom, preserving hue.
+    float broad=max(.001,lum(c));
+    float x=broad*broad*.87;
+    float film=sqrt(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14));
+    c*=mix(1.,film/broad,.23+.61*smoothstep(.73,1.23,broad));
     c+=.0073*(noise(gl_FragCoord.xy)-.5);
     return c;
   }

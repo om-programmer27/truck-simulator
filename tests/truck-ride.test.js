@@ -9,7 +9,7 @@ import {loadTruckGLTF} from '../src/truck-model.js'
 import {Drive,TICK} from '../src/drive.js'
 import {setup,stepChassis} from '../src/chassis.js'
 import {sampleRide} from '../src/ride.js'
-import {bank,grade,roadPoint} from '../src/route.js'
+import {bank,bridges,grade,roadPoint} from '../src/route.js'
 import {canCouple,stepTrailer} from '../src/trailer.js'
 import {TRUCK} from '../src/truck-spec.js'
 
@@ -19,7 +19,7 @@ function close(a,b){
 
 test('All eight hubs follow the road independently in the truck frame',()=>{
   const s=new Drive()
-  s.reset(16035)
+  s.reset(6035)
   s.yaw=.11
   const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw)
   const surface=(d,l)=>roadPoint(d,l,-.00117*l*l).y
@@ -44,7 +44,7 @@ test('A bridge joint reaches the trailer tandems separately from the tractor',()
   const s=new Drive()
   const cfg=setup[s.carId]
   for(const [axle,z] of TRUCK.trailerAxles.entries()){
-    s.reset(730+z)
+    s.reset(bridges[0][0]+18+z)
     const {wheels,trailerWheels}=sampleRide(s,cfg,TICK,18,1,0,cfg.front,9.81)
     assert.ok(wheels.every(w=>!w.joint))
     for(const [i,w] of trailerWheels.entries()){
@@ -115,7 +115,8 @@ test('A parked trailer stays fixed through drive-away, reverse and coupling',()=
   s.l+=.6
   assert(!canCouple(s))
   s.l-=.6
-  for(let i=0;i<280;i++)s.tick({throttle:1})
+  // Allow for the steeper departure grade on the alpine pass.
+  for(let i=0;i<360&&s.d<=110;i++)s.tick({throttle:1})
   assert(s.d>110)
   assert.deepEqual(s.ride.trailerWheels,snapshot.wheels)
   assert.deepEqual(s.trailer.parked.position.toArray(),Object.values(snapshot.position))

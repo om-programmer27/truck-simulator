@@ -7,6 +7,7 @@ import {RailHistory,railKind} from '../src/rails.js'
 import {BarrierMeshes} from '../src/rail-repair.js'
 import {buttonLane,drainLane,drainAt,studAt,shoulderContact} from '../src/road-detail.js'
 import {sampleRide} from '../src/ride.js'
+import {LENGTH,bridges,tunnels,towns,ranges} from '../src/route.js'
 import {Drive,TICK} from '../src/drive.js'
 import {setup} from '../src/chassis.js'
 import {AcousticCues} from '../src/sonic-cues.js'
@@ -43,13 +44,13 @@ test('All fittings retain the Blender profile and indexed near and far geometry'
 })
 
 test('Closing curls remain attached after a bend on either end of a valley rail',()=>{
-  assert.equal(railKind(176,1),1)
-  assert.equal(railKind(178,1),1)
+  assert.equal(railKind(180,1),1)
+  assert.equal(railKind(182,1),1)
   const mat=new MeshBasicMaterial()
   const materials=Object.fromEntries(['hill','road','hard','stream','sign'].map(k=>[k,mat]))
-  for(const [start,at,last] of [[160,174,false],[560,606,true],[1440,1468,true]]){
+  for(const [start,at,last] of [[160,180,false],[240,290,true],[240,308,true]]){
     const group=corridor(start,materials)
-    const {rails,endNodes}=group.userData,side=at===1468?-1:1
+    const {rails,endNodes}=group.userData,side=at===308?-1:1
     let row=-1
     for(let j=0;j<rails.length;j+=4){
       if(rails[j]===at-(last?2:0)&&rails[j+1]===side)row=j
@@ -79,15 +80,15 @@ test('Closing curls remain attached after a bend on either end of a valley rail'
 
 test('No drain overlaps a stud, and bridges, towns and tunnels have their own surface',()=>{
   let drains=0,studs=0
-  for(let d=0;d<24000;d+=2){
+  for(let d=0;d<LENGTH;d+=2){
     assert(!(drainAt(d)&&studAt(d)))
     if(drainAt(d))drains++
     if(studAt(d))studs++
-    if(d>=712&&d<=1032||d>=1472&&d<=1648||d>=2096&&d<=2392){
+    if(ranges(d,bridges)||ranges(d,tunnels)||ranges(d,towns)){
       assert(!drainAt(d)&&!studAt(d))
     }
   }
-  assert(drains>275&&studs>840)
+  assert(drains>LENGTH/85&&studs>LENGTH/29)
   assert.equal(shoulderContact(21.86,22.17,-drainLane),0)
   assert.equal(shoulderContact(21.86,22.17,1.93),0)
   assert(shoulderContact(21.86,22.17,drainLane)>.6)

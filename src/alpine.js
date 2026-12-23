@@ -37,7 +37,7 @@ vec3 firn(float grain,float shade){
 `
 
 export function markerSite(d){
-  if(d<0||d>5910||d%34!==8||ranges(d,tunnels,14)||ranges(d,bridges,21)||ranges(d,towns,6))return false
+  if(d<0||d>2250||d%34!==8||ranges(d,tunnels,14)||ranges(d,bridges,21)||ranges(d,towns,6))return false
   // Leave sight lines to the large warnings and the apex chevrons open.
   if(d%44===0)return false
   for(let i=d-6;i<=d+6;i+=2)if(signAt(i))return false

@@ -4,7 +4,7 @@
 
 [![Verona Corsa 6S driving through the forest in Strada](media/Strada.png)](https://strada-passo-sera.lexn8.chatgpt.site/)
 
-One continuous mountain road, 24 km (14.9 mi) from Lago di Sera to the lighthouse at Punta Stella. You can explore at your own pace, run a timed point-to-point drive with a ghost, or race five other cars. The solo game runs locally in the browser. The AI drivers use the same driving simulation. The online edition also has an invitation-only [private drive](#private-drive) for two people.
+One continuous mountain road, 9 km (5.6 mi) from Passo delle Aquile to the freight docks of Porto Stella. You can explore at your own pace, run a timed point-to-point drive with a ghost, or race five other cars. The solo game runs locally in the browser. The AI drivers use the same driving simulation. The online edition also has an invitation-only [private drive](#private-drive) for two people.
 
 ## First drive
 
@@ -28,7 +28,7 @@ Press **W** to set off. Browser audio starts with an input. Press **Esc** for **
 | I or BEAM | Toggle high beams. Switching them off restores the low-beam setting. |
 | Shift + I | Switch low beams between Auto and On. Auto lights the tunnel approach and switches off in daylight. |
 | P | Toggle Autopilot in free drive. Steering, throttle or braking returns control to you. |
-| M / N | Toggle sound / change music |
+| M / Shift+M / N | Cycle FM stations through OFF / toggle sound / play next soundtrack track |
 | H / F | Toggle instruments / fullscreen |
 | V | Open or close Photo mode |
 | Esc | Pause or go back |
@@ -68,23 +68,14 @@ Paint, wheels and trim are saved per car. New profiles start in mph. Use **Setti
 
 ### Route
 
-The top-left HUD names the current landscape. The scenery blends over 250 m on each side of the region boundaries. The next waypoint, distance and progress bar follow the six original route stages.
+The top-left HUD names the landscape. Lighting, terrain and planting blend across 250 m centred on each boundary. The distance and progress bar track the entire drive to Porto Stella. Each landscape is also a timing sector.
 
 | Distance | Region | Look for |
 | --- | --- | --- |
-| 0–6 km | High Alpine Pass | Granite ridges, late snow and stone parapets |
-| 6–13 km | Pine & Autumn Forest | Evergreens, copper maples, moss and timber rails |
-| 13–19 km | Terraced Valley & Canyon | Sandstone terraces, cypresses and the ten-arch viaduct |
-| 19–24 km | Coastal Highway & Harbor | Palms and open water, with container cranes on the left at the last bridge |
-
-| Distance | Route stage | Look for |
-| --- | --- | --- |
-| 0 km | Lago di Sera | Lake road, long viaducts and the island fortress |
-| 4 km | Bosco Verde | Waterfall, woodland creek and rock shelters |
-| 8 km | San Luca | Harbour, footbridge and villages |
-| 12 km | Val di Rocca | Upper valley, tunnels and the high bridge |
-| 16 km | Passo delle Aquile | Cable cars and the observatory |
-| 20 km | Costa d’Oro | Clifftop villages and the sunset run to Punta Stella |
+| 0–2.25 km | High Alpine Pass | Snowy switchbacks, gondolas and the observatory |
+| 2.25–4.5 km | Pine & Autumn Forest | Evergreens, copper maples, timber rails and a waterfall |
+| 4.5–6.75 km | Terraced Valley & Canyon | Terracotta cliffs, cypresses and the ten-arch viaduct |
+| 6.75–9 km | Coastal Highway & Harbor | Palms, open water and container cranes beside the last bridge |
 
 The route menu lets you revisit locations. A clean time trial starts at the beginning. Hits and recovery cost time. In free drive, press **R** or tap the repair warning to recover. Each tyre has its own pressure, tread heat, abrasion and fatigue. A wheel-arch strike can rupture a tyre immediately. A smaller cut can start a leak and eventually tear the sidewall under load. A damaged tyre changes rolling resistance, grip and steering. The warning shows which wheel failed. Body panels, lights, glass and barriers react to contact. Damage is an approximation for real-time play.
 

@@ -116,7 +116,7 @@ test('Long runs compact and remain playable within the storage budget',()=>{
   const bytes=r.bytes(2)
   assert(bytes.length<525000)
   const replay=new GhostLine(bytes)
-  assert(Math.abs(replay.split(12000)-10000)<.01)
+  assert(Math.abs(replay.split(LENGTH/2)-10000)<.01)
   assert.equal(replay.duration,20000)
 })
 test('Rival uses lightweight geometry on the main view only and fades before any overtake',async()=>{

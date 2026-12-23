@@ -254,7 +254,7 @@ export class Nature {
           selected[(length-1)*STRIDE+3]=span
           continue
         }else{
-          if(range>view.forest+11||items[j+11]===0&&range<Math.max(0,12*density-8.8))continue
+          if(range>view.forest+11||!driver&&items[j+11]===0&&range<Math.max(0,12*density-8.8))continue
           band=range<135?0:2
         }
         push(items,j,id,band)
@@ -291,6 +291,11 @@ export class Nature {
     if(this.banks)this.banks.root.visible=pass===0
     for(let i=0;i<this.sets.length;i++){
       const o=this.sets[i]
+      if(pass===4){
+        o.count=i===17?o.short:0
+        o.visible=o.count!==0
+        continue
+      }
       const short=i<9||i>17&&i<23||i===17&&pass===2
       o.count=pass===3?o.casters:pass&&short?o.short:o.total
       o.visible=o.count!==0&&(pass===0||i>=5&&i<9||i>=17&&i<23||pass===2&&i===14)

@@ -1,4 +1,4 @@
-import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
+import {clamp,roadPoint,heading,LENGTH,CHUNK} from './route.js'
 
 const TAU=Math.PI*2
 const gold='#ffc353'
@@ -41,7 +41,7 @@ export function compass(canvas,chart){
     const tile=Math.floor(d/CHUNK)
     if(tile!==index){
       index=tile
-      track=routeRibbon(tile*CHUNK-478,Math.min(LENGTH,(tile+1)*CHUNK+772))
+      track=routeRibbon(Math.max(0,tile*CHUNK-478),Math.min(LENGTH,(tile+1)*CHUNK+772))
     }
     const projection=(at,l=0)=>{
       const p=roadPoint(at,l)

@@ -6,21 +6,6 @@ import {shortRun,tunnelCell} from './sign-layout.js'
 
 const {abs,floor,atan2,cos,sin}=Math
 const stations=new Map()
-// Local survey corrections in metres. The two tunnel wing walls extend
-// past the nominal exits. Keep the warning beyond the guardrail return
-// at the first one and clear both sight lines on the high-pass bend.
-const warningSites=new Map([[7374,7384],[16732,16792]])
-// Keep the high-pass run evenly spaced. At two bridge entrances the
-// chevrons move past the enamel name plate, preserving its sight line.
-const markerSites=new Map([
-  [16730,16738],[16744,16752],[16758,16766], // high-pass tunnel wing
-  [17822,17828],[17836,17840],[17850,17854], // Viadotto delle Aquile
-  [18158,18156], // flared coping at the far end of the deck
-  [22512,22520],[22526,22532] // Ponte della Torre
-])
-// Let the low bumper camera see the Vallombrosa distance plate over
-// the guardrail and keep the Aquile chevron below the bridge name.
-const heightAdjustments=new Map([[7044,.32],[17828,-.082]])
 const outskirts=d=>ranges(d,tunnels,11)||ranges(d,bridges,26)||ranges(d,towns,7)
 const sectionAt=d=>Math.abs(d-Math.round(d/STAGE)*STAGE)
 const reserved=(d,s,pad)=>{
@@ -42,7 +27,7 @@ function place(d,s,kind,cell,lower=null,mirror=false){
   const yaw=a+clamp(delta*.84,-.424,.424)
   const ground=wide?Math.max(socketHeight(d,x,yaw,-.88),socketHeight(d,x,yaw,.88)):socketHeight(d,x,yaw,0)
   // Lift the whole assembly together on a snow bank or a rising verge.
-  const lift=Math.max(0,ground-.236)+(heightAdjustments.get(d)??0)
+  const lift=Math.max(0,ground-.236)
   const h=lift+(kind==='warning'?(lower===null?1.987:2.35):kind==='tunnel'?2.127:wide?2.151:1.55)
   const boards=[{kind,cell,h,mirror}]
   if(lower!==null){
@@ -59,7 +44,7 @@ function townBoard(n){
   // Keep the entire swept panel clear of the hillside and provide room
   // for both posts. Prefer a fairly level shoulder with usable sight lines.
   for(let d=end-46;d>=end-456;d-=2){
-    if(d>23845||outskirts(d)||reserved(d,0,20))continue
+    if(d>LENGTH-155||outskirts(d)||reserved(d,0,20))continue
     for(const s of [-1,1]){
       const x=s*6.48
       const top=roadPoint(d,x).y
@@ -96,16 +81,16 @@ function survey(){
       break
     }
   }
-  for(let i=1;i<=6;i++)townBoard(i)
+  for(let i=1;i<=LENGTH/STAGE;i++)townBoard(i)
   // Advance warnings identify a real sequence of bends. The inset at the
-  // lakeside start is deliberately on the approach to the first S curve.
-  place(12,1,'warning',2,6)
+  // mountain start is deliberately on the approach to the first S curve.
+  place(12,1,'warning',2,6,curve(66)<0)
   let last=12,lastRock=-Infinity,limit=0,posted=-Infinity
   for(let sample=104;sample<LENGTH-176;sample+=2){
     if(sample-last<275)continue
-    const d=warningSites.get(sample)??sample
+    const d=sample
     if(outskirts(d)||reserved(d,0,50)||sectionAt(d)<18||d%44===0)continue
-    const k=curve(d+54),pass=d>15770&&d<18680
+    const k=curve(d+54),pass=d<STAGE
     if(abs(k)<.00565&&(!pass||d-last<440))continue
     if(blindBend(d))continue
     const steep=pass||terrainHeight(d,11)-altitude(d)>5.5
@@ -140,7 +125,7 @@ function survey(){
     // Keep a foot out of the narrowing wedge between the cut bank and
     // the outer lip of an abutment. Respect the remaining board spacing.
     const deck=ranges(d,bridges,24)
-    let at=markerSites.get(d)??d
+    let at=d
     if(deck&&!ranges(d,bridges,18)){
       at=d<deck[0]?deck[0]-18:deck[1]+18
     }
@@ -178,7 +163,7 @@ for(const site of roadSigns){
   }
   // The bank below the coastal apex drops a full storey. A tree rooted
   // there can reach across the marker with its first low fork.
-  const clearance=site.d===20062?1.731:site.half+.204
+  const clearance=site.half+.204
   for(let d=site.d-1;d<=site.d+1;d++)row[offset+d]=Math.max(row[offset+d],abs(site.x)+clearance)
 }
 // Called after sampling each candidate, so moving a rock never re-seeds

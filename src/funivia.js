@@ -146,6 +146,7 @@ function detail(part,distance,near,medium){
 export function readFunivia(buffer,u={}){
   const {parts,survey}=unpack(buffer)
   const run=motion(survey)
+  run.origin-=16000
   const root=new T.Group()
   root.name='Funivia delle Aquile'
   root.position.copy(roadPoint(run.origin))
@@ -317,7 +318,7 @@ const ropeSurface=/*glsl*/`
     float edge=abs(dot(n,v/max(dist,.001)));
     float a=coverage*(.368+.632*smoothstep(.13,.817,edge));
     a*=1.-smoothstep(432.,655.,dist);
-    a*=smoothstep(16455.,16652.,odometer)*(1.-smoothstep(17606.,17761.,odometer));
+    a*=smoothstep(455.,652.,odometer)*(1.-smoothstep(1606.,1761.,odometer));
     vec3 c=vec3(.118,.133,.137)*(bounce+keyLight*(.118+.831*sat(dot(n,sun))));
     c+=keyLight*.233*pow(sat(dot(reflect(-v/max(.001,dist),n),sun)),69.);
     gl_FragColor=vec4(aerial(c,P),a);
@@ -365,7 +366,7 @@ const surface=/*glsl*/`
   void main(){
     vec3 toCamera=cameraPosition-P;
     float dist=length(toCamera);
-    float fade=smoothstep(16455.,16652.,odometer)*(1.-smoothstep(17606.,17761.,odometer));
+    float fade=smoothstep(455.,652.,odometer)*(1.-smoothstep(1606.,1761.,odometer));
     fade*=1.-smoothstep(449.,656.,dist);
     if(fade<1.&&fade<=hash21(floor(gl_FragCoord.xy)))discard;
     vec3 v=toCamera/max(.001,dist);

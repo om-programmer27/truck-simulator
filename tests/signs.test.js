@@ -11,9 +11,9 @@ import {Batch} from '../src/road.js'
 
 test('One warning per tunnel and a named direction board precede every destination',()=>{
   assert.equal(new Set(roadSigns.map(s=>s.d)).size,roadSigns.length)
-  assert(roadSigns.length>400)
+  assert(roadSigns.length>150)
   const boards=kind=>roadSigns.filter(o=>o.boards[0].kind===kind)
-  assert.equal(boards('direction').length,6)
+  assert.equal(boards('direction').length,sections.length)
   assert.equal(boards('tunnel').length,tunnels.length)
   for(const [i,s] of boards('direction').entries()){
     const lead=(i+1)*STAGE-s.d
@@ -50,7 +50,7 @@ test('One warning per tunnel and a named direction board precede every destinati
       assert(a.h-b.h>(kits[a.kind].h+kits[b.kind].h)*.5)
     }
   }
-  assert.equal(faces[signAt(12).boards[1].cell].label,'3 km')
+  assert.equal(faces[signAt(12).boards[1].cell].label,'2 km')
   assert.equal(faces[shortRun].label,'300 m')
 })
 test('Folded high-detail signs have forward foil, safe atlas margins and the same face at distance',()=>{
@@ -110,7 +110,7 @@ test('Rear clamps stay within each plate silhouette on a 30 degree approach',()=
 })
 
 test('The alpine pole on the inside of a switchback leaves the warning visible',()=>{
-  const d=4632
+  const d=1334
   const b=new Batch()
   markers(b,d)
   assert(b.pos.length>0)
@@ -140,7 +140,8 @@ test('The single sign atlas has isolated gutters and outlines for every characte
     const atlas=signage()
     assert.equal(atlas.image.width,atlasSize)
     assert.equal(atlas.image.height,atlasSize)
-    assert(glyphs>100)
+    const letters=cells.reduce((n,c)=>n+c.label.replaceAll(' ','').length+(c.kind==='direction'?4:0),0)
+    assert.equal(glyphs,letters)
     atlas.dispose()
   }finally{
     if(oldDoc===undefined)delete globalThis.document

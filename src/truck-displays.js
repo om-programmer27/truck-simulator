@@ -3,7 +3,7 @@ import {gearLabel} from './shifter.js'
 import {asset} from './asset.js'
 import {extent} from './chart-extent.js'
 import {label} from './instrument-type.js'
-import {clamp,finishName,heading,LENGTH,roadPoint,sections,stageAt} from './route.js'
+import {clamp,finishName,heading,LENGTH,roadPoint} from './route.js'
 
 const white='#f8fbff',ice='#85dfff',silver='#b3c8d6',amber='#ffbc4d',red='#ff5741'
 const start=.78*Math.PI,sweep=1.44*Math.PI
@@ -167,13 +167,14 @@ function navigationChart(c,atlas){
   shade.addColorStop(1,'#06182518')
   const marker=new Path2D('M0 -24L17 17L0 10L-17 17Z')
   const {west,north,pitch}=extent
-  return (s,imperial)=>{
+  return (s,imperial,tuned)=>{
+    const markerY=tuned?148:210
     const d=s.d,angle=heading(d)+(s.yaw||0),scale=.49
     roadPoint(d,s.l,0,pos)
     c.fillStyle='#153e59'
     c.fillRect(0,0,512,320)
     c.save()
-    c.translate(302,210)
+    c.translate(302,markerY)
     c.rotate(-angle)
     c.scale(scale,scale)
     c.translate(-pos.x,-pos.z)
@@ -184,7 +185,7 @@ function navigationChart(c,atlas){
     c.lineCap=c.lineJoin='round'
     for(const dir of [-1,1]){
       c.beginPath()
-      const length=Math.min(1100,dir>0?LENGTH-d:d+600)
+      const length=Math.min(1100,dir>0?LENGTH-d:d)
       for(let i=0;i<length+5;i+=5){
         roadPoint(d+dir*Math.min(i,length),0,0,point)
         c.lineTo(point.x,point.z)
@@ -200,7 +201,7 @@ function navigationChart(c,atlas){
     c.fillStyle=shade
     c.fillRect(0,0,512,320)
     c.save()
-    c.translate(302,210)
+    c.translate(302,markerY)
     c.lineJoin='round'
     c.lineWidth=12
     c.strokeStyle='#0c1721'
@@ -211,14 +212,16 @@ function navigationChart(c,atlas){
     c.fillStyle='#167cef'
     c.fill(marker)
     c.restore()
-    const next=sections[stageAt(d)+1],dist=Math.max(0,(next?.start??LENGTH)-d)
+    const dist=Math.max(0,LENGTH-d)
     const remain=dist<155?Math.round(dist*(imperial?3.28084:1))+(imperial?' ft':' m')
       :(dist*(imperial?1/1609.344:.001)).toFixed(1)+(imperial?' mi':' km')
     label(c,remain,24,49,52,white,670,'left')
-    label(c,next?.name??finishName,24,103,34,amber,640,'left','',252)
-    label(c,imperial?'500 ft':'200 m',24,263,24,white,580,'left')
-    c.fillStyle=white
-    c.fillRect(24,286,(imperial?152.4:200)*scale,4)
+    label(c,finishName,24,103,34,amber,640,'left','',252)
+    if(!tuned){
+      label(c,imperial?'500 ft':'200 m',24,263,24,white,580,'left')
+      c.fillStyle=white
+      c.fillRect(24,286,(imperial?152.4:200)*scale,4)
+    }
     c.save()
     c.translate(456,55)
     c.rotate(-angle)
@@ -229,6 +232,26 @@ function navigationChart(c,atlas){
     c.fillStyle=red
     c.fill(marker)
     c.restore()
+  }
+}
+
+function drawTuner(c,radio){
+  const station=radio?.station
+  c.fillStyle='#081722ed'
+  if(!station){
+    c.fillRect(316,246,196,74)
+    label(c,'FM OFF',414,283,32,ice,650)
+    return
+  }
+  c.fillRect(0,182,512,138)
+  c.fillStyle=amber
+  c.fillRect(0,182,512,4)
+  label(c,'FM '+station.fm,22,223,42,amber,680,'left')
+  label(c,station.name,22,282,40,white,640,'left','',466)
+  c.fillStyle=ice
+  for(let i=0;i<radio.bars.length;i++){
+    const h=Math.max(5,radio.bars[i]*49)
+    c.fillRect(353+i*23,247-h,14,h)
   }
 }
 
@@ -248,10 +271,11 @@ export function createTruckDisplays(){
   const cluster=panel(face,'Truck instruments'),navigation=panel(map,'Passo Sera navigation')
   const atlas=typeof Image==='undefined'?null:new Image()
   if(atlas)atlas.src=asset('./surface/relief.webp')
-  const lamps=telltales(),drawMap=navigationChart(map,atlas)
+  const chart=canvas(512,320),lamps=telltales(),drawMap=navigationChart(chart,atlas)
+  let lastRadio=-1,tuned=false
   let lastTime=-1,lastMap=-1,limit,units,gear,lights,lastRPM,lastSpeed,lastPSI
   let lastD,lastL,lastYaw,relief
-  function update(s,imperial=false){
+  function update(s,imperial=false,radio){
     const t=s.time??0
     const change=units!==imperial||limit!==s.maxRPM
     const reset=change||t<lastTime||t<lastMap||Math.abs(s.d-lastD)>25
@@ -281,14 +305,21 @@ export function createTruckDisplays(){
       lastPSI=psi
     }
     const moved=s.d!==lastD||s.l!==lastL||s.yaw!==lastYaw
-    if(reset||relief!==atlas?.naturalWidth||(moved&&t-lastMap>=.125)){
-      drawMap(s,units)
-      navigation.uniforms.screenMap.value.needsUpdate=true
+    const redraw=reset||tuned!==!!radio?.station||relief!==atlas?.naturalWidth||(moved&&t-lastMap>=.125)
+    if(redraw){
+      tuned=!!radio?.station
+      drawMap(s,units,tuned)
       lastMap=t
       lastD=s.d
       lastL=s.l
       lastYaw=s.yaw
       relief=atlas?.naturalWidth
+    }
+    if(redraw||lastRadio!==radio?.revision){
+      lastRadio=radio?.revision
+      map.drawImage(chart.canvas,0,0)
+      drawTuner(map,radio)
+      navigation.uniforms.screenMap.value.needsUpdate=true
     }
   }
   return {cluster,navigation,selector,showGate,update}

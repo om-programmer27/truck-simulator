@@ -16,7 +16,7 @@ const commuter=[
 const cylinders=[6,10,6,4,6,4]
 const listenerGain=[1,.872,.823,.72,.92]
 // Basins are set back from the chapels and clock towers in villages.js.
-const basins=[[3356.438,1],[8208.227,-1],[10912.227,1],[21768.438,-1]]
+const basins=[[8336.438,1]]
 
 // Keep guardrail sound in step with the fixtures in road.js.
 export function railAt(d,side){

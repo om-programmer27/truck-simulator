@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {TRUCK} from './truck-spec.js'
+import {LENGTH,STAGE} from './route.js'
 import {biomeVertex} from './biomes.js'
 import {highland} from './crinale.js'
 import {alpineSurface} from './alpine.js'
@@ -26,6 +28,11 @@ void main(){
     P.y+=elevation(uv,tone);
   #endif
   N=normal;
+  #ifdef USE_INSTANCING
+    P=(instanceMatrix*vec4(P,1.)).xyz;
+    mat3 basis=mat3(instanceMatrix);
+    N=basis*(N/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2])));
+  #endif
   coord=uv;
   region=biomeWeights(uv.y);
   paint=tone;
@@ -75,6 +82,26 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
 }`
 const roadFrag=/*glsl*/`
 uniform sampler2D chip,weather,mirrorMap;
+// The hitch is independent of the tractor, even after uncoupling.
+// Work in metres on the road so contact softness survives resolution changes.
+uniform vec4 trailerFrame;
+vec2 footprintAt(vec2 v,vec2 back){
+  return vec2(abs(dot(v,vec2(back.y,-back.x))),dot(v,back));
+}
+float undercarriage(vec2 q,float start,float end,vec2 axle,float track){
+  float body=length(max(vec2(q.x-.82,max(start-q.y,q.y-end)),0.));
+  float tyre=length(max(vec2(abs(q.x-track)-.135,min(abs(q.y-axle.x),abs(q.y-axle.y))-.11),0.));
+  return (1.-.68*(1.-smoothstep(.04,.93,body)))*(.21+.79*smoothstep(.0,.32,tyre));
+}
+float truckContact(vec2 point){
+  vec2 cab=point-playerPos.xz,box=point-trailerFrame.xy;
+  float ao=1.;
+  if(dot(cab,cab)<25.)ao=undercarriage(footprintAt(cab,-playerDir.xz),
+    -${TRUCK.nose-.38},${TRUCK.rear},vec2(${TRUCK.front},${TRUCK.rear}),${TRUCK.offset});
+  if(dot(box,box)<64.)ao*=undercarriage(footprintAt(box,normalize(trailerFrame.zw)),
+    -.79,${TRUCK.tail-TRUCK.rear-.46},vec2(${TRUCK.trailerAxles[0]-TRUCK.rear},${TRUCK.trailerAxles[1]-TRUCK.rear}),${TRUCK.rearOffset});
+  return ao;
+}
 uniform mat4 mirrorVP;
 uniform float damp,rain;
 // Expanding capillary waves in the standing water, measured in metres.
@@ -106,15 +133,19 @@ void main(){
     vec4 chipTex=texture2D(chip,uv*.213);
     vec4 rainTex=texture2D(weather,uv*vec2(.087,.071));
     vec3 pavement=vec3(.305,.3,.296)+(chipTex.b-.5)*.212;
-    float mark=step(abs(lane-3.937),.057)+step(lane,.057)*step(abs(mod(d+5.,9.)-4.5),1.71);
+    float aa=min(.12,.5*fwidth(coord.x));
+    float mark=1.-smoothstep(.052-aa,.062+aa,abs(lane-3.937));
+    mark+=(1.-smoothstep(.052-aa,.062+aa,lane))*step(abs(mod(d+5.,9.)-4.5),1.71);
     pavement+=vec3(.349,.332,.312)*mark;
     pavement*=1.-rainTex.g*.378*damp;
     pavement*=bounce*.974+keyLight*.379*surfaceLight(P,norm);
-    float lamp=exp(-abs(dot(P.xz-playerPos.xz,playerDir.xz)+2.22)*1.46);
-    float side=dot(P.xz-playerPos.xz,vec2(-playerDir.z,playerDir.x));
+    vec2 rear=trailerFrame.zw;
+    vec2 delta=P.xz-trailerFrame.xy;
+    float side=dot(delta,vec2(rear.y,-rear.x));
+    float lamp=exp(-abs(dot(delta,rear)-${TRUCK.tail-TRUCK.rear})*1.46-3.*sq(abs(side)-.96));
     float tail=mix(lampOutput[0].z,lampOutput[0].w,smoothstep(-.471,.471,side));
     pavement+=vec3(1.,.049,.021)*lamp*tail*(.11+brakePower*.42);
-    gl_FragColor=vec4(aerial(pavement,P),1.);
+    gl_FragColor=vec4(aerial(pavement*truckContact(P.xz),P),1.);
     return;
   }
   vec4 rock=texture2D(chip,uv*.359);
@@ -157,17 +188,17 @@ void main(){
   // Depth and footprint of the deck combs are tied to the same bay
   // survey used for axle impulses and the two close-spaced audio taps.
   float spanAA=clamp(fwidth(d),.001,.53);
-  if(timedRun>.5){
+  if(timedRun>.5||abs(d-${LENGTH}.)<5.){
     // Timing transponders read the centre of each stripe. Scrub away a
     // little of the temporary chalk on the same wheel tracks as the road.
-    float split=abs(d-round(d/4000.)*4000.);
+    float split=abs(d-round(d/${STAGE}.)*${STAGE}.);
     float border=1.-smoothstep(3.783-fw,3.8+fw,x);
     float cover=border*smoothstep(-.493,-.172,fine+.41*large-top.a*.57)*(1.-wear*.235);
-    if(d>23995.&&d<24005.){
+    if(abs(d-${LENGTH}.)<5.){
       // A three-rank chequer, filtered analytically down to the horizon.
       float linesAA=max(fw,spanAA);
       float sx=sin((coord.x+.1725)*9.106065);
-      float sy=cos((d-24000.)*9.106065);
+      float sy=cos((d-${LENGTH}.)*9.106065);
       float aa=clamp(linesAA*6.28,.026,.99);
       float blocks=.5+.5*clamp(sx/aa,-1.,1.)*clamp(sy/aa,-1.,1.)*(1.-smoothstep(.072,.325,linesAA));
       vec3 flag=mix(vec3(.066,.065,.071),vec3(.895,.882,.804),blocks);
@@ -200,6 +231,7 @@ void main(){
   float occlusion=1.-.44*smoothstep(3.96,4.588,lane)-.109*shoulder;
   float ao;
   vec3 artificial=localLight(P,playerPos,playerDir,brakePower,lampsOn,grain,lampOutput[0],ao);
+  ao=truckContact(P.xz);
   if(crashLight.w>0.){
     vec3 q=crashLight.xyz-P;
     artificial+=vec3(1.,.317,.059)*crashLight.w*.63/(.31+dot(q,q));
@@ -390,6 +422,13 @@ void main(){
   vec3 n=normalize(N);
   vec3 V=normalize(cameraPosition-P);
   if(dot(n,V)<0.)n*=-1.;
+  if(passId>1.5){
+    // Preserve the rail profile and colour without resolving individual
+    // bolts, knots, scratches and metallic flakes in the small views.
+    vec3 light=ambientLight(n,P)+keyLight*(.144+sat(dot(n,sun)))*surfaceLight(P,n);
+    gl_FragColor=vec4(aerial(paint*light+(abs(coord.x)<1.?max(0.,coord.y):0.)*paint,P),1.);
+    return;
+  }
   float spec=sat(coord.x);
   vec3 c=paint;
   vec2 uv=vec2(P.x+P.z*.748,P.y+P.x*.21);

@@ -15,8 +15,8 @@ export const tips=[.811,.96,1.121]
 const sites=[38,42,45]
 function clearing(d,s){
   if(ranges(d,bridges,26)||ranges(d,tunnels,8)||ranges(d,towns,7))return true
-  if(s<0)return d>8657&&d<8890||d>17058&&d<17224||d>18204&&d<18265||d>23878&&d<24135
-  return d>18161&&d<18216||d>17264&&d<17294||d>23944&&d<24021
+  if(s<0)return d>8657&&d<8890||d>1058&&d<1224||d>2204&&d<2265||d>8878&&d<9135
+  return d>2161&&d<2216||d>1264&&d<1294||d>8944&&d<9021
 }
 
 // Follow the true water line. The visible slope is piecewise linear

@@ -1,4 +1,4 @@
-import {creekHead,creekWidth,creekExtent,noise,random,roadPoint,smooth,clamp,heading,curve} from './route.js'
+import {creekStart,creekEnd,creekHead,creekWidth,creekExtent,noise,random,roadPoint,smooth,clamp,heading,curve} from './route.js'
 
 import {FALL,IMPACT} from './falls-site.js'
 
@@ -13,7 +13,7 @@ export function streamStone(index){
   return {d,l,r,j:9+(u()>.5),yaw:u()-.5,height:.42+u()*.548,gloss:.723+u()*.347}
 }
 export function creekMesh(g,start,end){
-  if(start>5296||end<3688)return
+  if(start>creekEnd||end<creekStart)return
   const stones=[]
   for(let i=start/2-3;i<=end/2+3;i++)stones.push(streamStone(i))
   const n=19
@@ -23,15 +23,15 @@ export function creekMesh(g,start,end){
     const ext=creekExtent(d)
     if(ext<.012){prev=false;continue}
     const y=creekHead(d),edge=creekWidth(d)
-    const flow=clamp((creekHead(d+.571)-creekHead(d-.571))*5.04,0,1)
+    const flow=clamp((creekHead(d-.571)-creekHead(d+.571))*5.04,0,1)
     for(let i=0;i<n;i++){
       const radius=.392
       const l=5.272+i*radius
-      // Upstream is positive d. Water piles up on the nose and accelerates
+      // Upstream is negative d. Water piles up on the nose and accelerates
       // along the flanks, leaving two widening wakes behind the obstruction.
       let rapid=0,deflect=0,lift=0
       for(const q of stones){
-        const dz=(d-q.d)/q.r
+        const dz=(q.d-d)/q.r
         if(dz< -4.18||dz>1.91)continue
         const side=(l-q.l)/q.r,x=Math.abs(side)
         if(x>2.42)continue
@@ -48,7 +48,7 @@ export function creekMesh(g,start,end){
       }
       const p=roadPoint(d,l)
       const depth=Math.min(l-5.73,edge-.3-l)
-      const plume=(1-smooth(.39,2.231,Math.abs(l-IMPACT)))*(1-smooth(1.759,5.9,Math.abs(d-FALL+.42)))
+      const plume=(1-smooth(.39,2.231,Math.abs(l-IMPACT)))*(1-smooth(1.759,5.9,Math.abs(d-FALL-.42)))
       const froth=clamp(rapid+plume,0,1)
       deflect+=plume*.45*(l-IMPACT)
       p.y=y-(1-ext)*1.48+clamp(lift,-.059,.124)+(.013+.062*froth)*noise(d*2,l*1.76)

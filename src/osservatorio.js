@@ -182,7 +182,7 @@ export async function loadObservatory(u){
   })
   const root=new T.Group()
   root.name='Osservatorio delle Aquile'
-  root.position.set(site.east,site.elevation,-site.north)
+  root.position.set(site.east-113.95048,site.elevation,15234.60818-site.north)
   root.rotation.y=site.azimuth
   root.visible=false
   const mesh=new T.Mesh(geometry,material)
@@ -191,7 +191,7 @@ export async function loadObservatory(u){
   root.updateMatrixWorld(true)
   root.matrixAutoUpdate=mesh.matrixAutoUpdate=false
   function update(d,time=0){
-    root.visible=d>=17720&&d<18720
+    root.visible=d>=1720&&d<2720
     if(!root.visible)return
     // The azimuth takes 30 s. The paired shutters and altitude drive take 15 s.
     const a=time*Math.PI/15

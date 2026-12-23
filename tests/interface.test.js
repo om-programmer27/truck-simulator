@@ -6,9 +6,9 @@ import {readFile} from 'node:fs/promises'
 import {parseHTML} from 'linkedom'
 import {lineup,colours} from '../src/motor.js'
 import {Drive} from '../src/drive.js'
-import {sections,LENGTH,STAGE} from '../src/route.js'
+import {sections,LENGTH,STAGE,CHUNK,towns,finishName} from '../src/route.js'
 import {biomes,biomeAt} from '../src/biomes.js'
-import {dial} from '../src/hud.js'
+import {dial,lengthLabel} from '../src/hud.js'
 import {LightRig} from '../src/light.js'
 import {Glance} from '../src/glance.js'
 import {Renderer} from '../src/renderer.js'
@@ -239,9 +239,9 @@ function uniqueIds(){
 }
 const key=(code,kind='keydown',repeat=false)=>listeners.get(kind)({code,repeat,preventDefault:empty})
 
-test('The shoreline and every contour are finite, connected and continuous at all 300 survey boundaries',()=>{
+test('The shoreline and every contour are finite, connected and continuous at every survey boundary',()=>{
   let end
-  for(let i=-8;i<313;i++){
+  for(let i=-8;i<Math.ceil(LENGTH/CHUNK)+13;i++){
     const {shore,relief,creek}=cartography(i)
     assert.equal(shore.length,22)
     if(end)assert.deepEqual(end,shore.slice(0,2))
@@ -249,7 +249,7 @@ test('The shoreline and every contour are finite, connected and continuous at al
     for(const n of [...shore,...relief,...creek])assert(Number.isFinite(n))
     end=shore.slice(-2)
   }
-  assert(villages.plots.length>200)
+  for(const [a,b] of towns)assert(villages.plots.filter(p=>p.d>=a&&p.d<=b).length>10)
   for(const p of villages.plots)assert(p.width>0&&p.depth>0)
 })
 test('Each model has the correct scale, needle and red zone in both units',async()=>{
@@ -284,11 +284,14 @@ test('HUD follows all villages, viaducts, lift, trial opponent and route jumps w
   const a=app(),s=a.state,h=a.hud
   const trials=new Trial()
   await trials.prepare(0,true)
-  const d=[0,370,732,2290,3712,4844,5999,6000,6010,8627,9143,12000,12999,13000,14130,16912,17102,18999,19000,19102,20430,23321,LENGTH,4920]
+  const d=[0,370,732,1276,1840,2249,2250,2251,3260,4114,4499,4500,4501,5104,6200,6749,6750,6751,7704,8360,8627,LENGTH,4920]
   for(const [i,t] of d.entries()){
     s.reset(t,'trial');trials.show(s,1)
     h.update(s,2000+i*333,59.9)
     assert.equal(by('place').textContent,biomes[biomeAt(t)].name)
+    assert.equal(by('remain').textContent,lengthLabel(LENGTH-t,h.imperial))
+    assert.equal(by('next').textContent,finishName)
+    assert.equal(by('progress').style.transform,'scaleX('+t/LENGTH+')')
     assert(!by('timer').hidden)
     assert(by('rival').textContent.startsWith('Pace'))
     assert(h.chart.tiles.size<=18)
@@ -322,10 +325,10 @@ test('Menus restore selection and keep controller settings, paint, units and vie
   await m.act('back')
   await m.act('route')
   assert(by('routeMap'))
-  assert(ops.text.includes('24.0')||ops.text.includes('24'))
+  for(const km of ['2.25','4.5','6.75','9'])assert(ops.text.includes(km))
   await m.act('sector-2')
   await m.act('travelNow')
-  assert.equal(s.d,8000)
+  assert.equal(s.d,2*STAGE)
   assert(!m.page&&a.prefs.vibration)
   assert.equal(a.game.camIndex,4)
   const restored=new Strada()
@@ -429,18 +432,18 @@ test('The timing board shows the correct sectors, keeps the old rival and restor
     s.tick({throttle:1})
     a.trial.tick(s)
   }
-  for(let i=0;i<6;i++)cross(i,108*(i+1))
+  for(let i=0;i<sections.length;i++)cross(i,108*(i+1))
   assert.equal(m.page,'finish')
   assert(a.record)
-  assert.equal(s.sectorPeaks.length,6)
-  assert(a.sectors.ideal>648&&a.sectors.ideal<649)
+  assert.equal(s.sectorPeaks.length,sections.length)
+  assert(a.sectors.ideal>432&&a.sectors.ideal<433)
   assert.equal(a.sectors.result.name,'Pace')
-  assert(Math.abs(a.sectors.result.rows[1].delta-(108-target.split(8000)+target.split(4000)))<.01)
+  assert(Math.abs(a.sectors.result.rows[1].delta-(108-target.split(2*STAGE)+target.split(STAGE)))<.01)
   await m.act('splits')
   assert.equal(m.page,'splits')
-  assert.equal(document.querySelectorAll('tbody tr').length,6)
+  assert.equal(document.querySelectorAll('tbody tr').length,sections.length)
   assert(document.querySelector('thead').textContent.includes('vs Pace'))
-  assert(document.querySelector('tfoot').textContent.includes('10:48.'))
+  assert(document.querySelector('tfoot').textContent.includes('07:12.'))
   assert(document.querySelector('.ideal'))
   assert(!document.querySelector('.recordNote'))
   const reopened=new Strada()
@@ -449,7 +452,7 @@ test('The timing board shows the correct sectors, keeps the old rival and restor
   assert.equal(m.page,'finish')
   await m.act('restartNow')
   assert(s.racing&&!m.page)
-  for(let i=0;i<6;i++)cross(i,109*(i+1)-(i===1?4:0))
+  for(let i=0;i<sections.length;i++)cross(i,109*(i+1)-(i===1?4:0))
   await m.act('splits')
   assert(document.querySelector('thead').textContent.includes('vs Best run'))
   assert.equal(document.querySelectorAll('td.record').length,1)
@@ -458,12 +461,12 @@ test('The timing board shows the correct sectors, keeps the old rival and restor
   await m.act('back')
   await m.act('freeNow')
   assert(!s.racing&&!m.page)
-  a.restart(16000,'drive')
-  cross(4,193)
+  a.restart(2*STAGE,'drive')
+  cross(2,193)
   a.action('pause')
   await m.act('splits')
   const row=document.querySelector('tbody tr').textContent
-  assert(row.includes('Passo delle Aquile')&&row.includes('mph'))
+  assert(row.includes(sections[2].name)&&row.includes('mph'))
   assert.equal(document.querySelectorAll('tbody tr').length,1)
   assert.deepEqual(a.sectors.best,reopened.sectors.best.map((b,i)=>i===1?a.sectors.best[1]:b))
   uniqueIds()
@@ -488,7 +491,7 @@ test('Saved drives resume at rest without overriding the car, time trials or a n
   assert(document.querySelector('[data-action=bookmark]').textContent.includes('2.8 mi'))
   await b.menu.act('route')
   await b.menu.act('bookmark')
-  assert(b.menu.root.textContent.includes('Bosco Verde'))
+  assert(b.menu.root.textContent.includes('Val di Rocca'))
   await b.menu.act('bookmarkNow')
   assert(!b.menu.page)
   assert.equal(b.state.d,4512)
@@ -504,7 +507,7 @@ test('Saved drives resume at rest without overriding the car, time trials or a n
   b.state.vel=9;b.state.tick({throttle:1})
   assert.equal(b.journey.saved,4512)
   b.restart()
-  b.state.started=true;b.state.d=19004;b.journey.checkpoint(b.state)
+  b.state.started=true;b.state.d=8004;b.journey.checkpoint(b.state)
   b.state.finished=true;b.journey.finish(b.state)
   assert.equal(new Strada().journey.saved,0)
 })
@@ -720,7 +723,7 @@ test('Finishing a race distinguishes times from distance left and cannot overwri
   const a=app(),s=a.state,m=a.menu
   a.prefs.best=719.83
   a.restart(0,'race')
-  s.d=LENGTH-.03;s.vel=32;s.started=true;s.sector=5;s.runTime=s.race.elapsed=711
+  s.d=LENGTH-.03;s.vel=32;s.started=true;s.sector=sections.length-1;s.runTime=s.race.elapsed=711
   s.race.order[0].finishTime=701
   s.race.order[0].car.finished=true
   s.tick({throttle:1,turn:0,hand:false,brake:0})

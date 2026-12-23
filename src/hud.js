@@ -7,7 +7,7 @@ import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
 import {biomes,biomeAt} from './biomes.js'
-import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
+import {clamp,stageAt,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
 export {dial}
@@ -103,7 +103,7 @@ export class HUD{
         <aside id="standing" hidden><span>Position</span><div><strong id="rank">6</strong><small id="field">/ 6</small></div></aside>
         <div class="routeUnit">
           <div class="objectiveTitle"><span id="place"></span><span class="trackRule"><i id="progress"></i></span></div>
-          <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain">4.0 km</span></div>
+          <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain"></span></div>
           <div id="partner" hidden></div>
           <div class="now" id="now" role="status"></div>
         </div>
@@ -116,7 +116,10 @@ export class HUD{
         <div class="quick">
           <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
           <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
-          <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · M"></button>
+          <button id="radio" data-do="radio" title="Next radio station · M" aria-label="Radio off. Next station (M)">
+            <b>FM OFF</b><span></span><em aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></em>
+          </button>
+          <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · Shift+M"></button>
           <i></i>
           <button data-do="pause" aria-label="Pause" title="Pause · Escape">`+icon('pause',18)+`</button>
         </div>
@@ -160,6 +163,17 @@ export class HUD{
     this.mapFrame=hud.querySelector('.navigator')
     hud.querySelectorAll('button[data-do]').forEach(b=>b.onclick=()=>{onAction(b.dataset.do);b.blur()})
   }
+  radio(radio){
+    const button=$('radio'),station=radio.station
+    if(button.dataset.station!==String(radio.index)){
+      button.dataset.station=radio.index
+      button.querySelector('b').textContent=station?'FM '+station.fm:'FM OFF'
+      button.querySelector('span').textContent=station?.name||''
+      button.setAttribute('aria-label',(station?'FM '+station.fm+' '+station.name:'Radio off')+'. Next station (M)')
+    }
+    const bars=button.querySelector('em').children
+    for(let i=0;i<bars.length;i++)bars[i].style.transform='scaleY('+Math.max(.1,radio.bars[i])+')'
+  }
   updatePrefs(p){
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
@@ -192,7 +206,7 @@ export class HUD{
   update(s,now,fps,exterior=this.dialVisible){
     drawGearbox(s,exterior)
     const section=stageAt(s.d)
-    const dest=Math.min(LENGTH,(section+1)*STAGE)
+    const dest=LENGTH
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
     const region=biomeAt(s.d)
@@ -202,7 +216,7 @@ export class HUD{
     }
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
-      text($('next'),sections[section+1]?.name||finishName)
+      text($('next'),finishName)
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
       text($('discipline'),racing?'Road race':'Time trial')
@@ -211,14 +225,14 @@ export class HUD{
     }
     this.root.classList.toggle('rolling',s.started)
     this.expire(now)
-    if(now>=this.nextMap){
+    if(now>=this.nextMap||s.finished){
       // Retain the HUD map when the centre screen is outside a narrow view.
       const onDash=!this.dialVisible&&this.wideCabin.matches
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
       text($('remain'),lengthLabel(dest-s.d,this.imperial))
-      $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
+      $('progress').style.transform='scaleX('+clamp(s.d/LENGTH,0,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
     if(racing){

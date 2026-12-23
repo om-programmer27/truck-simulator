@@ -1,13 +1,13 @@
-// Visual regions are independent of the six navigation and timing stages.
+export const ZONE=2250, TRANSITION=250
 // All distances are spline stations, including the extensions beyond each end.
 export const biomes=[
   {start:0,name:'High Alpine Pass'},
-  {start:6000,name:'Pine & Autumn Forest'},
-  {start:13000,name:'Terraced Valley & Canyon'},
-  {start:19000,name:'Coastal Highway & Harbor'}
+  {start:ZONE,name:'Pine & Autumn Forest'},
+  {start:2*ZONE,name:'Terraced Valley & Canyon'},
+  {start:3*ZONE,name:'Coastal Highway & Harbor'}
 ]
 export const biomeAt=d=>d<biomes[1].start?0:d<biomes[2].start?1:d<biomes[3].start?2:3
-const half=250
+const half=TRANSITION/2
 function enter(d,i){
   const t=Math.min(1,Math.max(0,(d-biomes[i].start+half)/(2*half)))
   return t*t*(3-2*t)

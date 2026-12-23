@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,LinearFilter,PerspectiveCamera,Vector3} from 'three'
+import {mirrorTrailer,wingMirror} from '../src/wing-mirrors.js'
+import {PalmView} from '../src/palm-view.js'
+import {palmSite} from '../src/palms.js'
+import {Renderer} from '../src/renderer.js'
+import {profiles} from '../src/fidelity.js'
+import {LENGTH} from '../src/route.js'
+
+test('Wing glass uses the correct inboard edge, FOV and aspect on a banked turn',()=>{
+  const cab=new Group()
+  cab.position.set(145,47,-5001)
+  cab.rotation.set(.067,1.08,.047,'YXZ')
+  cab.updateMatrixWorld()
+  for(const side of [-1,1]){
+    const wing=wingMirror(side)
+    wing.follow(cab)
+    const {camera,target}=wing
+    assert.equal(camera.aspect,target.width/target.height)
+    assert(!camera.layers.isEnabled(2)&&camera.layers.isEnabled(5)&&camera.layers.isEnabled(10))
+    assert.equal(target.texture.minFilter,LinearFilter)
+    assert.equal(target.texture.magFilter,LinearFilter)
+    assert.equal(target.texture.generateMipmaps,false)
+    for(const lower of [false,true]){
+      const crop=wing.crop(lower)
+      assert(crop.x<0&&crop.y>0)
+      assert(crop.z+crop.x>=0&&crop.z-crop.x<=1&&crop.w-crop.y>=0&&crop.w+crop.y<=1)
+      const aspect=-crop.x*camera.aspect/crop.y
+      assert(Math.abs(aspect-.239/(lower?.176:.45))<1e-8)
+      const panel=new Vector3(side*1.24,1.48,1.27).applyMatrix4(cab.matrixWorld).project(camera)
+      const x=((panel.x+1)*.5-crop.z)/crop.x
+      assert(Math.abs(x)<1&&x*side<0)
+    }
+    target.dispose()
+  }
+  const trailer=mirrorTrailer({})
+  assert(trailer.layers.isEnabled(10)&&!trailer.layers.isEnabled(2))
+  assert(trailer.geometry.index.count/3<700)
+})
+
+test('Palm tiles instance the original sites and select lower detail for reflections and distant views',()=>{
+  const stage=new Group()
+  const palms=new PalmView(stage)
+  let sites=0
+  for(let d=0;d<LENGTH;d+=16)if(palmSite(d))sites++
+  assert(sites>0)
+  assert.equal(stage.children.reduce((n,m)=>n+m.count,0),sites)
+  for(const {mesh,start,full,low} of palms.tiles){
+    assert(mesh.isInstancedMesh&&mesh.frustumCulled)
+    assert(low.index.count<full.index.count)
+    palms.select(start,140,900,false)
+    assert(mesh.visible&&mesh.geometry===full)
+    palms.select(start,140,6,true)
+    assert(mesh.visible&&mesh.geometry===low)
+    palms.select(start-500,140,900,false)
+    assert(mesh.visible&&mesh.geometry===low)
+    palms.select(0,140,900,false)
+    assert(!mesh.visible)
+  }
+})
+
+test('High-DPI presentation and scene buffers cap at 1.5x without limiting photo export',t=>{
+  const previous=globalThis.devicePixelRatio
+  globalThis.devicePixelRatio=3
+  t.after(()=>{if(previous===undefined)delete globalThis.devicePixelRatio
+    else globalThis.devicePixelRatio=previous})
+  const sizes={},record=key=>(w,h)=>{sizes[key]=[w,h]}
+  const host={canvas:{clientWidth:800,clientHeight:480},camera:new PerspectiveCamera(),
+    r:{setSize:record('out')},mainTarget:{setSize:record('main')},mirrorTex:{setSize:record('wet')},
+    cockpit:{wings:[{target:{setSize:record('wing')}}]},optics:{resize(){}},
+    adaptive:false,scale:1.17,view:profiles.at(-1),mirrorScale:.4}
+  Renderer.prototype.resize.call(host)
+  assert.deepEqual(sizes.out,[1200,720])
+  assert.deepEqual(sizes.main,sizes.out)
+  assert.deepEqual(sizes.wing,[288,384])
+  Renderer.prototype.resize.call(host,800*480*4)
+  assert.deepEqual(sizes.out,[1600,960])
+  assert.deepEqual(sizes.wing,[384,512])
+})

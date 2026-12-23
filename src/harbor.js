@@ -1,12 +1,12 @@
 import {BufferGeometry,Float32BufferAttribute,Mesh,Vector3} from 'three'
 import {Batch} from './road.js'
-import {random,roadPoint} from './route.js'
+import {LENGTH,random,roadPoint} from './route.js'
 
 // The last cable bridge crosses a deep inlet. The quay is at sea level,
 // parallel to the channel, with a landward apron below the south abutment.
 export function freightPort(material){
   const batch=new Batch(),rng=random(462)
-  const origin=roadPoint(23680)
+  const origin=roadPoint(LENGTH-320)
   const at=(x,y,z)=>new Vector3(origin.x-117+x,y,origin.z+z)
   const concrete=[.49,.477,.428],rail=[.155,.184,.216],ochre=[.987,.489,.081]
   const white=[.883,.874,.783],red=[.696,.161,.079],navy=[.067,.143,.238]
@@ -28,13 +28,13 @@ export function freightPort(material){
       const h=y+2.64*i
       box(x,h+1.3,z,2.45,2.59,12.1,c)
       box(x,h+2.55,z,2.49,.12,12.13,c.map(v=>v*1.29))
-      box(x,h+1.34,z+6.07,.081,2.42,.063,rail)
+      if(i===n-1)box(x,h+1.34,z+6.07,.081,2.42,.063,rail)
     }
   }
   for(const x of [1,15,29,43])for(let z=-97;z<=98;z+=14){
     if(Math.abs(z)<11||rng()<.13)continue
     const count=1+Math.floor(4*rng())
-    for(let k=0;k<3;k++)stack(x+2.74*k,3.5,z,count)
+    for(let k=0;k<2;k++)stack(x+2.74*k,3.5,z,count)
   }
   // A yard gantry straddles the inland stacks, just below the bridge.
   for(const z of [-82,-68]){
@@ -49,8 +49,8 @@ export function freightPort(material){
   box(42,39,-75,8,2.47,17,ochre)
   box(42,36,-68,5,3.55,4,white)
   box(42,36,-68,5.1,1.44,4.1,navy)
-  // Two ship-to-shore cranes with backstays, trolley, cab and spreader.
-  for(const z of [-54,41]){
+  // Ship-to-shore cranes with backstays, trolley, cab and spreader.
+  function crane(z){
     for(const dz of [-8,8]){
       for(const x of [-28,-9]){
         box(x,5,z+dz,3.7,3,7,rail)
@@ -69,6 +69,8 @@ export function freightPort(material){
     box(-39,24,z,3,.74,12.8,ochre)
     stack(-39,21,z,1)
   }
+  crane(-54)
+  crane(41)
   // A loaded feeder alongside the quay, with a raked bow and raised wheelhouse.
   box(-47,3,0,26,8,164,navy)
   box(-47,.61,0,26.2,1.34,164,red)
@@ -85,6 +87,22 @@ export function freightPort(material){
   box(-47,26,65,.48,9,.48,rail)
   box(-47,25,74,6,10,4,red)
 
+  // The north terminal stays in the forward view through the finish.
+  // Its yard extends along the water beyond the lighthouse promenade.
+  roadPoint(LENGTH,0,0,origin)
+  origin.x-=35
+  origin.z-=328
+  box(10,1,0,80,5,208,concrete)
+  for(const x of [-28,-9])box(x,3.61,0,.52,.23,206,rail)
+  for(const x of [8,11,25,28,31])for(let z=-84;z<=88;z+=14){
+    stack(x,3.5,z,1+Math.floor(3*rng()))
+  }
+  const firstCrane=batch.pos.length
+  crane(-48)
+  crane(42)
+  // Taller deep-water cranes rise above the promenade and its sea wall.
+  for(let j=firstCrane+1;j<batch.pos.length;j+=3)batch.pos[j]=3.5+(batch.pos[j]-3.5)*1.42
+
   // Reuse the basin shader and layer so the yard appears in the existing
   // reflection map, in a single draw with no extra reflection pass.
   const g=new BufferGeometry()
@@ -95,7 +113,7 @@ export function freightPort(material){
   g.setIndex(batch.idx)
   g.computeVertexNormals()
   const mesh=new Mesh(g,material)
-  mesh.name='Punta Stella freight quay'
+  mesh.name='Porto Stella freight quays'
   mesh.layers.set(6)
   return mesh
 }

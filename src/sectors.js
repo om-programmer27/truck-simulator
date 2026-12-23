@@ -11,7 +11,7 @@ function reference(line,i){
 }
 
 // Records are shared across the garage, like the personal best ghost.
-// Only a valid, complete time trial changes the saved six-sector ideal.
+// Only a valid, complete time trial changes the saved four-sector ideal.
 export class SectorBook {
   constructor(offline=false){
     this.offline=offline

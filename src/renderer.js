@@ -8,7 +8,8 @@ import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
 import {headlightPower} from './truck-systems.js'
-import {loadTruckGLTF,poseTrailer} from './truck-model.js'
+import {loadTruckGLTF,poseTrailer,reflectionWheels} from './truck-model.js'
+import {mirrorTrailer} from './wing-mirrors.js'
 import {createTruckCockpit} from './truck-cockpit.js'
 import {habitatData,Nature} from './nature.js'
 import {loadCrinale} from './crinale.js'
@@ -21,6 +22,7 @@ import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
 import {corridor} from './road.js'
+import {PalmView} from './palm-view.js'
 import {RoadBands} from './road-bands.js'
 import {vehicleData,Motor,lineup} from './motor.js'
 import {ContactTrails} from './contact-trails.js'
@@ -58,6 +60,7 @@ import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,tunnels,tunn
 
 const V=T.Vector3, M=T.Matrix4
 // Room for the full 11.38 m body, including the tail 7.65 m behind the origin.
+const paintFaces=[2,4,0,5,2,1,4,3]
 const defaultViews=[
   {z:17.8,y:6.64,tilt:.306,fov:48},
   {z:21.2,y:8.48,tilt:.319,fov:51},
@@ -73,6 +76,10 @@ function target(width,height,depth=false,mips=false,samples=0){
     depthTexture:depth?new T.DepthTexture(width,height,T.UnsignedIntType):null,
     samples
   })
+}
+function gridDetail(geometry,coarse){
+  const full=geometry.userData.full
+  geometry.setDrawRange(coarse?full:0,coarse?geometry.index.count-full:full)
 }
 function release(g){
   g.removeFromParent()
@@ -119,6 +126,10 @@ export class Renderer {
     this.partners=new Map()
     this.position=0
     this.lens=new PhotoLens()
+    this.reflectionNormal=new V()
+    this.passDirection=new V()
+    this.passPoint=new V()
+    this.passLateral=new V()
   }
   async prepare(index=0,redraw){
     this.handheld=handheld(globalThis.matchMedia?.('(pointer:coarse)').matches,this.canvas.clientWidth,this.canvas.clientHeight)
@@ -177,8 +188,11 @@ export class Renderer {
     this.basin=basin
     basin.crossings=bridges.root
     this.cockpit=this.truckCockpit=createTruckCockpit(this.u,data.wipers)
+    this.wingTrailer=mirrorTrailer(this.u)
+    this.scene.add(this.wingTrailer)
     this.scene.add(villages.root,bridges.root,basin.root,this.cockpit.root,tunnels.root,funivia.root,stella.root)
     this.materials=surfaceMaterials(this.u)
+    this.palms=new PalmView(this.stage,this.materials.hard)
     this.nature=new Nature(habitat,this.u,this.landscape,relief,strata,bankBeds)
     this.nature.view=this.view
     this.nature.density=this.view.density
@@ -220,6 +234,7 @@ export class Renderer {
       car=new Motor(this.data[id],this.u,common,tint)
       // The road mirror sees the truck itself, including all four axles.
       car.traverse(o=>{o.layers.set(2);o.layers.enable(8)})
+      reflectionWheels(car)
       car.renderOrder=-40
       this.garage.set(id,car)
     }
@@ -254,15 +269,22 @@ export class Renderer {
   resize(exportPixels=0){
     this.width=Math.max(2,this.canvas.clientWidth);this.height=Math.max(2,this.canvas.clientHeight)
     const ratio=this.width/this.height
+    // Targets and presentation are already sized in physical pixels. Keep
+    // WebGLRenderer at 1 so it does not multiply the capped DPR again.
+    const dpr=Math.min(1.5,devicePixelRatio||1)
     const factor=exportPixels?Math.min(4096/Math.max(this.width,this.height),Math.sqrt(exportPixels/(this.width*this.height))):
-      screenScale(this.width,this.height,devicePixelRatio,this.scale,renderPixelCap(this.view,this.handheld))
+      Math.min(1.5,screenScale(this.width,this.height,dpr,this.scale,renderPixelCap(this.view,this.handheld)))
     const w=Math.max(2,Math.round(this.width*factor)),h=Math.max(2,Math.round(this.height*factor))
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
     const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&!exportPixels
-    const [outW,outH]=outputExtent(w,h,this.width,this.height,devicePixelRatio,reconstruct)
+    const [outW,outH]=outputExtent(w,h,this.width,this.height,dpr,reconstruct)
     if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW,outH,false)
     this.mainTarget.setSize(w,h)
+    // Size to the on-screen pane. Avoid reallocating for minor changes
+    // in adaptive scale, and reserve extra samples for HD and photo views.
+    const wingHeight=exportPixels||h>=1000?512:this.view===profiles[1]||h<590?320:384
+    for(const {target} of this.cockpit.wings)target.setSize(wingHeight*3/4,wingHeight)
     const {detail:density}=effectPlan(this.view,this.scale,this.adaptive,exportPixels)
     this.optics.resize(w,h,density,outW,outH)
     // Resolve subpixel rails and wires while stopped. During a drive the
@@ -293,18 +315,21 @@ export class Renderer {
     }
     this.bands.sync(this.chunks,c,road)
   }
-  visible(d,back,ahead){
+  visible(d,back,ahead,compact=false){
+    this.palms.select(d,back,ahead,compact)
     for(const [i,g] of this.chunks){
       const offset=i*CHUNK-d
       g.visible=offset<ahead&&offset+CHUNK> -back
-      const {panel,farCount,works,worksCount,bankDepth}=g.userData
+      const {panel,farCount,works,worksCount,bankDepth,hill,stream}=g.userData
+      if(g.visible&&hill)gridDetail(hill,compact)
+      if(g.visible&&stream)gridDetail(stream,compact||Math.abs(offset)>208)
       if(bankDepth)bankDepth.visible=g.visible&&offset>=-223&&offset<203
-      const far=offset>71*this.view.verge||offset< -153*this.view.verge
+      const far=compact||offset>71*this.view.verge||offset< -153*this.view.verge
       if(g.visible&&panel)panel.drawRange.count=far?farCount:Infinity
       if(g.visible&&works){
         const {contour,worksFull}=g.userData
-        const distant=contour&&this.adaptive&&this.longRails!==false&&Math.abs(offset)>230&&
-          works.boundingSphere.distanceToPoint(this.camera.position)>Math.max(156,this.mainTarget.height*.225)
+        const distant=contour&&(compact||this.adaptive&&this.longRails!==false&&Math.abs(offset)>230&&
+          works.boundingSphere.distanceToPoint(this.camera.position)>Math.max(156,this.mainTarget.height*.225))
         works.drawRange.start=distant?worksFull:0
         works.drawRange.count=distant?contour:far?worksCount:worksFull
       }
@@ -318,7 +343,7 @@ export class Renderer {
   updateCar(s,shutter=false){
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
-    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
+    roadPoint(d,l,-.00117*l*l+.009,this.car.position)
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
     const brake=s.brakeLight??s.brake??0
     const light=headlightPower(s,this.u.dusk.value,this.u.rainCloud.value)
@@ -331,6 +356,8 @@ export class Renderer {
     this.car.updateMatrixWorld()
     const u=this.u
     u.playerPos.value.copy(this.car.position);u.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
+    const pivot=this.car.trailer.matrixWorld.elements
+    u.trailerFrame.value.set(pivot[12],pivot[14],pivot[8],pivot[10])
     u.brakePower.value=brake;u.lampsOn.value=light
   }
   // A second driver has the same bodywork and deformation mesh as the
@@ -447,8 +474,8 @@ export class Renderer {
     const u=this.u,c=this.shadowCamera
     this.shadowTex=plan.target
     if(plan.first){
-      const center=roadPoint(plan.anchor+28,0,3.8)
-      const dir=u.sun.value.clone()
+      const center=roadPoint(plan.anchor+28,0,3.8,this.passPoint)
+      const dir=this.passDirection.copy(u.sun.value)
       dir.y=mix(.537,.354,u.dusk.value)
       c.position.copy(center).addScaledVector(dir,116)
       c.lookAt(center);c.updateMatrixWorld()
@@ -476,7 +503,7 @@ export class Renderer {
   }
   reflections(d){
     this.u.passId.value=2
-    this.visible(d,106,144)
+    this.visible(d,106,144,true)
     const cube=this.cubeCam
     cube.position.copy(this.car.position);cube.position.y+=1.224
     this.nature.selectPass(2)
@@ -484,7 +511,7 @@ export class Renderer {
       cube.update(this.r,this.scene)
       this.nextFace=0
     }else{
-      const k=[2,4,0,5,2,1,4,3][this.nextFace]
+      const k=paintFaces[this.nextFace]
       cube.updateMatrixWorld()
       this.r.setRenderTarget(this.cubeTarget,k)
       this.r.render(this.scene,cube.children[k])
@@ -495,20 +522,20 @@ export class Renderer {
   }
   mirror(d){
     const u=this.u,cam=this.camera,c=this.mirrorCamera
-    const dir=new V(Math.sin(heading(d)),0,-Math.cos(heading(d)))
-    const lateral=new V(-dir.z,0,dir.x)
-    const normal=new V(0,1,0).addScaledVector(dir,-grade(d)).addScaledVector(lateral,-bank(d)).normalize()
-    const plane=roadPoint(d)
-    const h=cam.position.clone().sub(plane).dot(normal)
+    const dir=this.passDirection.set(Math.sin(heading(d)),0,-Math.cos(heading(d)))
+    const lateral=this.passLateral.set(-dir.z,0,dir.x)
+    const normal=this.reflectionNormal.set(0,1,0).addScaledVector(dir,-grade(d)).addScaledVector(lateral,-bank(d)).normalize()
+    const plane=roadPoint(d,0,0,this.passPoint)
+    const h=cam.position.dot(normal)-plane.dot(normal)
     c.position.copy(cam.position).addScaledVector(normal,-2*h)
     c.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(normal)
-    c.lookAt(cam.getWorldDirection(new V()).reflect(normal).add(c.position))
+    c.lookAt(cam.getWorldDirection(dir).reflect(normal).add(c.position))
     c.fov=cam.fov+4;c.aspect=cam.aspect;c.near=cam.near;c.far=cam.far
     c.view=cam.view
     c.updateProjectionMatrix();c.updateMatrixWorld()
     u.mirrorVP.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     u.passId.value=1
-    this.visible(d,this.look.enabled||this.incident?267:this.cockpit.root.visible?155:79,267)
+    this.visible(d,this.look.enabled||this.incident?267:this.cockpit.root.visible?155:79,267,this.adaptive)
     this.nature.selectPass(1)
     const target=this.mirrorTex
     const rows=this.adaptive&&this.reflectionCrop!==false&&!this.look.enabled&&!this.incident?
@@ -518,6 +545,35 @@ export class Renderer {
     this.r.setRenderTarget(target)
     this.r.render(this.scene,c)
     u.passId.value=0
+  }
+  drawWings(d,around){
+    const {r,u,cockpit,wingTrailer}=this
+    const auto=r.shadowMap.autoUpdate,sight=u.sight.value
+    // Reuse the published SunCache. Neither wing requests shadow work,
+    // a paint probe update, wet-road recursion or a post-processing chain.
+    r.shadowMap.autoUpdate=false
+    u.passId.value=4
+    u.sight.value=134
+    try{
+      wingTrailer.matrixWorld.copy(this.car.trailer.matrixWorld)
+      this.visible(d,140,6,true)
+      this.bridges.update(d,this.view,around,true)
+      this.tunnels.update(d,this.view,around,true)
+      this.nature.selectPass(4)
+      for(const wing of cockpit.wings){
+        wing.follow(cockpit.root)
+        u.eyePos.value.copy(wing.camera.position)
+        r.setRenderTarget(wing.target)
+        r.render(this.scene,wing.camera)
+      }
+    }finally{
+      r.shadowMap.autoUpdate=auto
+      u.sight.value=sight
+      this.bridges.update(d,this.view,around)
+      this.tunnels.update(d,this.view,around)
+      u.eyePos.value.copy(this.camera.position)
+      u.passId.value=0
+    }
   }
   // Reuse the same simulation instant, shadow map, mirrors and world
   // transforms for subsequent samples at rest or in Photo.
@@ -593,13 +649,14 @@ export class Renderer {
     this.hadOrbit=!!orbit
     this.wasLooking=this.look.enabled
     this.wasIncident=this.incident
+    if(this.cockpit.root.visible)this.drawWings(d,around)
     this.nature.selectPass(0)
     this.optics.expose(this.camera,this.car,time,reframe,still||!!orbit||time===0,this.motion,0,this.lens)
     this.prevView=this.camIndex
     this.force=false
     this.visible(d,around?this.view.back:74,this.view.ahead)
     this.r.setRenderTarget(this.mainTarget)
-    const combined=this.mergeStrips!==false&&this.adaptive&&!around&&!still
+    const combined=this.mergeStrips!==false&&!around&&!still
     if(combined)this.bands.begin(this.camera)
     try{
       this.r.render(this.scene,this.camera)

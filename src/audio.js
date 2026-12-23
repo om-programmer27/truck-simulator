@@ -1,3 +1,4 @@
+import {TruckRadio,stations} from './radio.js'
 import {asset} from './asset.js'
 import {engineBank,motorWorklet,MotorSynth} from './engine.js'
 import {AcousticCues} from './sonic-cues.js'
@@ -159,6 +160,8 @@ export class AudioDirector{
   constructor(prefs){
     this.prefs=prefs
     this.i=prefs.track||0
+    this.radio=new TruckRadio()
+    this.playTracks=false
     this.pause=false
     this.asleep=false
     this.bird=5
@@ -193,7 +196,7 @@ export class AudioDirector{
       return {el,fader}
     })
     this.music=this.decks[0].el
-    this.music.src=trackUrl(this.i)
+    if(this.playTracks)this.music.src=trackUrl(this.i)
     this.decks[0].fader.gain.value=1
     this.apply()
     ac.resume().catch(()=>{})
@@ -207,6 +210,7 @@ export class AudioDirector{
     this.menu=bus(ac,this.mix,0)
     this.duck=bus(ac,this.mix)
     this.score=bus(ac,this.duck,0)
+    this.radio.connect(ac,this.duck)
     this.world=bus(ac,this.fx)
     const body=this.body=ac.createBiquadFilter()
     body.type='peaking'
@@ -299,6 +303,7 @@ export class AudioDirector{
     move(this.mix.gain,p.muted?0:.804,t,.032)
     move(this.fx.gain,(this.pause?0:1.04)*p.sfx,t,.027)
     move(this.score.gain,p.music*(this.pause?.543:.492),t,.183)
+    this.radio.sync(this.pause||p.muted||this.asleep?0:Math.min(.18,p.music*.32))
     move(this.menu.gain,p.sfx*.691,t,.025)
     this.perspective(this.cutaway?1:p.camera)
     if(p.muted||!p.sfx)this.cues.clear(true)
@@ -307,7 +312,7 @@ export class AudioDirector{
   }
   musicPlay(){
     if(!this.music)return
-    if(!this.prefs.music||this.prefs.muted||this.asleep){
+    if(!this.playTracks||!this.prefs.music||this.prefs.muted||this.asleep){
       for(const {el} of this.decks)if(!el.paused)el.pause()
     }else if(this.music.paused&&!this.unavailable){
       // A gesture later on can retry if an autoplay policy rejects this one.
@@ -322,15 +327,23 @@ export class AudioDirector{
       this.cues.clear(true)
       this.ac.suspend().catch(()=>{})
     }else this.ac.resume().catch(()=>{})
-    this.musicPlay()
+    this.apply()
   }
   paused(value){
     this.pause=value
     if(value)this.cues?.clear()
     this.apply()
   }
+  cycleRadio(){
+    this.start()
+    this.playTracks=false
+    this.radio.tune((this.radio.index+1)%stations.length)
+    this.apply()
+  }
   switchTrack(id){
     if(!tracks[id])return
+    this.playTracks=true
+    if(this.radio.index)this.radio.tune(0)
     this.i=this.prefs.track=id
     this.unavailable=false
     if(this.music){
@@ -355,6 +368,7 @@ export class AudioDirector{
     // A gamepad can move the car before the browser accepts a trusted
     // keyboard/touch gesture. Do not accumulate a backlog of old impacts.
     if(this.ac.state!=='running'&&!this.ac.startRendering&&!globalThis.navigator?.userActivation?.isActive)return
+    if(action==='airRelease')this.radio.duckForBrake()
     if(action==='recover')this.clearDuck()
     if(action==='impact'&&data?.critical){
       const t=this.ac.currentTime,g=this.duck.gain

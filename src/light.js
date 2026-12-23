@@ -15,7 +15,7 @@ export async function fetchMaps(names,onLoad,images){
     t.name=key
     t.wrapS=t.wrapT=T.RepeatWrapping
     if(['luce','tramonto','aretes'].includes(key))t.wrapT=T.ClampToEdgeWrapping
-    if(['weather','chip'].includes(key))t.anisotropy=4
+    if(['weather','chip'].includes(key))t.anisotropy=8
     if(['bark','schist','slate'].includes(key))t.anisotropy=2
     onLoad?.()
     return [key,{value:t}]
@@ -32,7 +32,7 @@ export class LightRig {
       terrainReach:U(new T.Vector2(930,467)),
       localBiome:U(new T.Vector4()),clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
-      eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
+      eyePos:U(V()),playerPos:U(V()),playerDir:U(V()),trailerFrame:U(new T.Vector4()), brakePower:U(0),lampsOn:U(0),wind:U(0),
       lampOutput:U(lampField()),
       cars:U(Array.from({length:6},()=>new T.Vector4(1e4,0,1e4,0))),
       axes:U(Array.from({length:6},()=>V(0,0,-1))),
@@ -48,7 +48,7 @@ export class LightRig {
     u.rain.value=rain
     u.damp.value=wetness
     u.rainCloud.value=cover
-    const a=this.style==='sunset'?1:this.style==='journey'?smooth(12500,23500,d):0
+    const a=this.style==='sunset'?1:this.style==='journey'?smooth(4500,8900,d):0
     const az=-.536
     const h=mix(.206,.062,a)
     u.canopySample.value.set(0,0)

@@ -4,7 +4,7 @@
 import {sections,finishName,tunnels} from './route.js'
 
 export const atlasSize=1536
-export const tunnelCell=i=>15+i
+export const tunnelCell=i=>9+sections.length+i
 export const shortRun=tunnelCell(tunnels.length)
 export const faces=[]
 function plate(cell,kind,x,y,width,height,label='',pad=16){
@@ -22,8 +22,8 @@ const destinations=[...sections.slice(1).map(s=>s.name),finishName]
 for(const [i,name] of destinations.entries()){
   plate(9+i,'direction',i%2*768,832+Math.floor(i/2)*232,768,232,name.toUpperCase())
 }
-// Twelve narrow inserts, including a surveyed length for each gallery.
-const inserts=[[6,'3 km'],...tunnels.map(([a,b],i)=>[tunnelCell(i),(b-a)+' m']),[shortRun,'300 m']]
+// Narrow inserts, including a surveyed length for each gallery.
+const inserts=[[6,'2 km'],...tunnels.map(([a,b],i)=>[tunnelCell(i),(b-a)+' m']),[shortRun,'300 m']]
 for(const [i,[cell,label]] of inserts.entries()){
   const x=i<6?1024+(i%2)*256:(i-6)*256
   const y=i<6?384+Math.floor(i/2)*112:720

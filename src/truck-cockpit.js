@@ -1,3 +1,4 @@
+import {wingMirror} from './wing-mirrors.js'
 import {selectorPose} from './shifter.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -213,7 +214,7 @@ function dashboard(root,material,displays){
   stack.box(graphite,.614,.51,.045,0,-.092,-.021,.02)
   stack.box(resin,.601,.502,.023,0,-.092,-.002,.011)
   stack.box(rubber,.369,.235,.019,0,0,.015,.009)
-  panel(center,displays.navigation,.340,.2125,.025)
+  const screenPanel=panel(center,displays.navigation,.340,.2125,.025)
   for(const s of [-1,1]){
     vent(stack.box,.241*s,.025,.015,.077)
     stack.dial(silver,.029,.016,.243*s,-.093,.024)
@@ -237,6 +238,7 @@ function dashboard(root,material,displays){
     stack.box(amber,.006,.018,.002,.134*j,-.227,.06)
   }
   stack.build()
+  return screenPanel
 }
 
 // Driver-facing I-Shift pod on the inboard edge of the passenger dash.
@@ -338,10 +340,11 @@ const paneVert=/*glsl*/`
   }
 `
 
-// Both split mirrors use the renderer's existing road probe. The convex
-// lower section looks further out and down than the tall upper pane.
-function mirrors(root,material,u,cabFrame){
+function mirrors(root,material){
+  const wings=[]
   for(const side of [-1,1]){
+    const wing=wingMirror(side)
+    wings.push(wing)
     const frame=group(root,1.405*side,2.636,-3.42,0,-side*(side<0?.39:.61))
     const shell=fittings(frame,material,'Wing mirror')
     for(const y of [-.249,.29])shell.box(rubber,.335,.033,.047,-side*.238,y,-.061,.014)
@@ -351,22 +354,19 @@ function mirrors(root,material,u,cabFrame){
       shell.box(rubber,.266,h+.03,.037,0,y,-.006,.018)
       const glass=new T.ShaderMaterial({
         name:'Convex mirror',
-        uniforms:{probe:u.probe,cabFrame,side:{value:side},lower:{value:+lower}},
+        uniforms:{rear:{value:wing.target.texture},crop:{value:wing.crop(lower)}},
         vertexShader:paneVert,
         fragmentShader:/*glsl*/`
-          uniform samplerCube probe;
-          uniform mat3 cabFrame;
-          uniform float side,lower;
+          uniform sampler2D rear;
+          uniform vec4 crop;
           varying vec2 st;
           void main(){
             vec2 p=st*2.-1.;
             vec2 q=max(abs(p)-vec2(.83,.90),0.);
             if(length(q)>.17)discard;
-            vec2 view=mix(vec2(.223,.425),vec2(.56,.35),lower);
-            vec2 aim=mix(vec2(side*.084,-.123),vec2(side*.24,-.46),lower);
-            vec3 dir=cabFrame*vec3(p*view+aim,1.);
-            vec3 road=textureLod(probe,dir,.4).rgb;
-            gl_FragColor=vec4(road*vec3(.78,.83,.88)+vec3(.047,.066,.081),.04);
+            vec3 road=texture2D(rear,p*crop.xy+crop.zw).rgb;
+            // Use the dynamic surface history weight for moving reflections.
+            gl_FragColor=vec4(road*vec3(.89,.93,.96)+vec3(.023,.032,.041),.78);
           }
         `
       })
@@ -374,6 +374,7 @@ function mirrors(root,material,u,cabFrame){
     }
     shell.build()
   }
+  return wings
 }
 
 const glassFrag=/*glsl*/`
@@ -465,19 +466,24 @@ export function createTruckCockpit(u,wipers){
   const displays=createTruckDisplays()
   const {rim,retarder,indicator}=steering(root,material)
   const shifter=gearSelector(root,material,displays)
-  dashboard(root,material,displays)
+  const radioScreen=dashboard(root,material,displays)
+  const ray=new T.Raycaster()
+  ray.layers.set(2)
   surround(root,material)
-  const cabFrame={value:new T.Matrix3()}
-  mirrors(root,material,u,cabFrame)
+  const wings=mirrors(root,material)
   const rain=windscreen(root,u,wipers)
-  root.traverse(o=>o.layers.set(2))
+  // The dashboard and pillars cover much of the frame. Fill their depth
+  // before shading the road, banks and trees hidden behind the cabin.
+  root.traverse(o=>{
+    o.layers.set(2)
+    if(o.isMesh&&!o.material.transparent)o.renderOrder=-60
+  })
 
   const look=new T.Euler(0,0,0,'YXZ')
   let lastTime=-1
   function update(s,cam,car,photo=null,glance=0){
     root.position.copy(car.shell.position).applyQuaternion(car.quaternion).add(car.position)
     root.quaternion.copy(car.quaternion).multiply(car.shell.quaternion)
-    cabFrame.value.setFromMatrix4(car.matrixWorld)
     // The chassis already damps rack travel. The driver's wheel has about
     // four turns lock-to-lock, independent of the rendering frame rate.
     rim.rotation.z=-18.6*(s.steer||0)
@@ -488,7 +494,7 @@ export function createTruckCockpit(u,wipers){
     indicator.rotation.z+=((s.signalLeft?.12:s.signalRight?-.12:0)-indicator.rotation.z)*follow
     lastTime=s.time??0
     rain(s)
-    displays.update(s,api.imperial)
+    displays.update(s,api.imperial,api.radio)
     // Renderer disables automatic scene transforms for its multiple passes.
     root.updateMatrixWorld(true)
 
@@ -518,7 +524,12 @@ export function createTruckCockpit(u,wipers){
   }
   const column=rim.parent
   const api={
-    root,update,imperial:false,pivot:column.position,selector:shifter.grip,
+    radioScreen,
+    hitsRadio(camera,x,y){
+      ray.setFromCamera({x,y},camera)
+      return ray.intersectObject(radioScreen,false).length>0
+    },
+    root,wings,update,imperial:false,pivot:column.position,selector:shifter.grip,
     reset(){lastTime=-1}
   }
   return api

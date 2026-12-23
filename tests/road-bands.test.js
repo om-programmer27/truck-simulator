@@ -67,8 +67,10 @@ test('Joined road keeps every vertex, normal, UV, tint and metal attribute in so
 })
 test('Changed rails, near detail and invisible sections keep their original draw ranges',()=>{
   const stage=new T.Group(),b=new RoadBands(stage),chunks=new Map()
-  for(let i=0;i<5;i++)chunks.set(i,piece(i))
-  b.sync(chunks,0,4)
+  // Choose five open-air chunks beyond the first tunnel.
+  const start=10
+  for(let i=start;i<start+5;i++)chunks.set(i,piece(i))
+  b.sync(chunks,start,4)
   const rows=Array.from(chunks.values())
   const dent=rows[1].getObjectByName('hard'),near=rows[0].getObjectByName('hard')
   dent.geometry.attributes.position.needsUpdate=true
@@ -83,11 +85,11 @@ test('Changed rails, near detail and invisible sections keep their original draw
   assert.equal(near.geometry.drawRange.count,rows[0].userData.worksFull)
   assert(!rows[4].visible)
   assert.equal(b.hidden.length,0)
-  const block=b.blocks.get(0)
+  const block=b.blocks.get(start)
   let disposed=0
   for(const {strip} of block.bands)strip.geometry.addEventListener('dispose',()=>disposed++)
-  chunks.delete(0)
-  b.sync(chunks,1,4)
+  chunks.delete(start)
+  b.sync(chunks,start+1,4)
   assert.equal(disposed,block.bands.length)
   assert.equal(b.root.children.length,0)
 })

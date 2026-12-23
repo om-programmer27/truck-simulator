@@ -15,7 +15,7 @@ import {Renderer} from './renderer.js'
 import {wiperLabels} from './truck-systems.js'
 import {Drive,TICK} from './drive.js'
 import {lineup,colours,paint} from './motor.js'
-import {clamp,tunnelShade,sections} from './route.js'
+import {clamp,tunnelShade,sections,LENGTH} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
@@ -46,6 +46,7 @@ function settings(){
       else p[key]=clamp(value,0,key==='best'?1e6:1)
     }
   }
+  if(data.routeLength!==LENGTH)p.best=0
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
   p.designs=lineup.map((_,i)=>designFor(data.designs?.[i]))
   return p
@@ -91,6 +92,14 @@ export class Strada {
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
     await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
+    game.cockpit.radio=this.audio.radio
+    canvas.addEventListener('click',event=>{
+      if(this.menu.page||!game.cockpit.root.visible)return
+      const rect=canvas.getBoundingClientRect()
+      const x=2*(event.clientX-rect.left)/rect.width-1
+      const y=1-2*(event.clientY-rect.top)/rect.height
+      if(game.cockpit.hitsRadio(game.camera,x,y))this.action('radio')
+    })
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
@@ -101,11 +110,11 @@ export class Strada {
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Lago di Sera')
+    report(.97,'Ready at Passo delle Aquile')
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Lago di Sera')
+    report(1,'Ready at Passo delle Aquile')
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -169,7 +178,7 @@ export class Strada {
     window.show()
   }
   save(){
-    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
+    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify({...this.prefs,routeLength:LENGTH}))}catch{}
   }
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
@@ -219,7 +228,7 @@ export class Strada {
     const rate=frameRates[this.prefs.frameLimit]||60
     if(!this.plan||q!==this.plan.profile||rate!==this.plan.rate){
       g.images?.select(q)
-      this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,devicePixelRatio,rate)
+      this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,Math.min(1.5,devicePixelRatio),rate)
       Object.assign(this.plan,{profile:q,rate})
       this.autoScale=this.plan.initial
       this.cooldown=0
@@ -251,6 +260,7 @@ export class Strada {
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
+    this.hud.radio(this.audio.radio)
     this.hud.updatePrefs(p)
     this.hud.nextMap=0
     this.save()
@@ -269,7 +279,7 @@ export class Strada {
     const orbit=this.menu.orbit
     const button=this.menu.root.querySelector('[data-action="download"]')
     const label=button?.innerHTML
-    const name=sections[Math.min(5,s.sector)].name
+    const name=sections[Math.min(sections.length-1,s.sector)].name
     const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
     if(button){button.disabled=true;button.textContent='Exposing…'}
@@ -305,6 +315,10 @@ export class Strada {
     if(name==='pause'||name==='photo'){
       this.audio.cue('confirm')
       this.menu.show(name)
+    }
+    if(name==='radio'){
+      this.audio.cycleRadio()
+      this.hud.radio(this.audio.radio)
     }
     if(name==='sound'){
       p.muted=!p.muted
@@ -476,6 +490,10 @@ export class Strada {
       !s.wiperMode&&!s.wiperPhase&&!s.signalLeft&&!s.signalRight&&!s.hazards&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
     const still=!!this.menu.page||parked||this.duo.locked
+    if(!this.menu.page&&this.audio.radio.sample(now)){
+      this.hud.radio(this.audio.radio)
+      if(still&&g.cockpit.root.visible)this.dirty=true
+    }
     if(parked&&!this.menu.page&&selectorMoving(s))this.invalidate()
     if(this.still!==still){
       this.still=still

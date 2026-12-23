@@ -120,7 +120,7 @@ export class Chart{
       c.lineWidth=item.width
       c.beginPath();c.moveTo(item.a.x,item.a.z);c.lineTo(item.b.x,item.b.z);c.stroke()
     }
-    if(this.lift&&d>16450&&d<17811){
+    if(this.lift&&d>450&&d<1811){
       c.strokeStyle='#fff9';c.lineWidth=.872/scale
       c.setLineDash([6,7])
       c.stroke(this.lift);c.setLineDash([])

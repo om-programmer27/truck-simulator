@@ -54,7 +54,6 @@ async function archive(){
 // three rubber shoes seat independently, including on the San Luca paving.
 function foot(d,l,t,read){
   if(d===LENGTH&&l<0)return .184
-  if(d===2*STAGE)return .124+.037*(Math.abs(l)-4.616)
   const s=Math.sign(l),a=Math.abs(l),x=d+t,k=Math.floor(x/2)*2
   let j=0
   while(j<cuts.length-2&&cuts[j+1]<a)j++
@@ -69,13 +68,11 @@ function foot(d,l,t,read){
 // Surveyed in metres from the painted line. The first two columns are the
 // longitudinal positions of the west and east mast sockets. The final
 // column sets the east cell back from its nominal foot. Its optical axis
-// remains on the line. The west flag at 16 km sits in front of a fir.
+// remains on the line.
 const sockets=[
   [1.326,.872,.023],
   [.714,.715,.166],
-  [.634,.836,-.077],
-  [-.758,1.713,-.055],
-  [.596,1.433,-.272]
+  [.634,.836,-.077]
 ]
 function fit(kit,d){
   const {geometry,datum}=kit

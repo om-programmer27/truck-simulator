@@ -35,8 +35,8 @@ export const groups=[
   ['Audio',[
     ['muted','Sound','Mute or restore the entire mix.'],
     ['sfx','Engine & road','Adjust the engine, traffic, weather and impact sounds.'],
-    ['music','Music','Set the volume of the in-car soundtrack.'],
-    ['track','Track','Press N while driving to switch tracks.']
+    ['music','Music','Adjust radio and soundtrack volume. M cycles radio stations.'],
+    ['track','Track','Press N to play the next soundtrack track.']
   ]],
   ['Touch',[
     ['steering','Steering','Slide to steer precisely, or hold the left and right buttons.'],

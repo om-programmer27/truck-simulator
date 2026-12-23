@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {heading,roadPoint,LENGTH,clamp,mix,smooth,stageAt,sections,finishName,bridges,tunnels} from './route.js'
+import {heading,roadPoint,LENGTH,clamp,mix,smooth,finishName,bridges,tunnels} from './route.js'
 import {label} from './instrument-type.js'
 import {extent,routeScale} from './chart-extent.js'
 
@@ -500,9 +500,7 @@ function profile(c,s,imperial){
   arc(c,28,py(0),4.8,0,TAU,red,0,true)
 }
 function plot(c,s,imperial,track,atlas){
-  const stage=stageAt(s.d)
-  const upcoming=sections[stage+1]??{name:finishName,start:LENGTH}
-  const dist=max(0,upcoming.start-s.d)
+  const dist=max(0,LENGTH-s.d)
   const factor=distanceUnit(imperial)
   const x=301,y=174,z=routeScale
   const theta=heading(s.d)+(s.yaw||0)
@@ -562,8 +560,8 @@ function plot(c,s,imperial,track,atlas){
   road(s.d,end,track?'#f55438':'#ffb04b',6.6)
   road(s.d,end,track?'#ff8b67':'#ffe19d',2.45)
   overlay(tunnels,'#899692',3.1)
-  if(dist<850&&upcoming.start<=end){
-    const i=2*round((upcoming.start-origin)/5)
+  if(dist<850&&LENGTH<=end){
+    const i=2*round((LENGTH-origin)/5)
     arc(c,path[i],path[i+1],8.3,0,TAU,'#0b1417',0,true)
     arc(c,path[i],path[i+1],6.1,0,TAU,'#f8ce89',3.3)
   }
@@ -581,7 +579,7 @@ function plot(c,s,imperial,track,atlas){
   const remain=dist<155?round(dist*(imperial?3.28084:1))+(imperial?' ft':' m')
                         :(dist*.001*factor).toFixed(1)+(imperial?' mi':' km')
   label(c,remain,77,51,39,'#fcf9f2',569,'left',track?'race':'',147)
-  label(c,upcoming.name,24,101,28,'#edf1ee',503,'left','',205)
+  label(c,finishName,24,101,28,'#edf1ee',503,'left','',205)
   if(track)profile(c,s,imperial)
   else{
     const span=(imperial?500*.3048:200)*z

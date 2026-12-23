@@ -8,8 +8,8 @@ import {CHUNK,TAU,blend,bridges,towns,tunnels,forests,creekExtent,creekWidth,cre
 const {abs,min,max,sin,cos,atan2,sqrt}=Math
 function protectedView(d,s){
   if(ranges(d,bridges,28)||ranges(d,tunnels,12)||ranges(d,towns,6))return true
-  if(s<0)return d>8657&&d<8890||d>17058&&d<17224||d>18198&&d<18271||d>23878&&d<24135
-  return d>18161&&d<18216||d>17264&&d<17294||d>23944&&d<24021
+  if(s<0)return d>8657&&d<8890||d>1058&&d<1224||d>2198&&d<2271||d>8878&&d<9135
+  return d>2161&&d<2216||d>1264&&d<1294||d>8944&&d<9021
 }
 
 export function beds(index,ground,put){

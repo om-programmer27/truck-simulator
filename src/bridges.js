@@ -1,4 +1,4 @@
-// I ponti del Passo Sera. All eleven spans are authored against the same
+// I ponti del Passo Sera. All four spans are authored against the same
 // elevation, heading and bank survey as the drive. See art/Viaducts.blend.
 import * as T from 'three'
 import {binary} from './asset.js'
@@ -306,7 +306,7 @@ export function readSurvey(buffer,material){
   if(offset!==buffer.byteLength)throw Error('Invalid bridge data length')
   return {
     root,
-    update(d,view,around=false){
+    update(d,view,around=false,wing=false){
       const ahead=view?view.ahead-50:702,back=around&&view?view.back-18:228
       const factor=view?Math.max(1,view.verge*.89):1
       for(const row of rows){
@@ -315,7 +315,8 @@ export function readSurvey(buffer,material){
         for(const q of row.blocks){
           const dist=Math.max(q.start-d,d-q.end)
           q.mesh.visible=d>=q.start-ahead&&d<=q.end+back
-          q.mesh.geometry.drawRange.count=dist>372*factor?q.low:dist>189*factor?q.medium:q.full
+          q.mesh.geometry.drawRange.count=wing?(dist>36?q.low:q.medium):
+            dist>372*factor?q.low:dist>189*factor?q.medium:q.full
         }
       }
     }
