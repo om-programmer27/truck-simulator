@@ -25,7 +25,7 @@ const html=await (await request('./index.html')).text()
 const index=JSON.parse(html.match(/<script type="application\/json" id="strada-packs">([^<]+)<\/script>/)[1])
 const load=packedModels(index,request)
 let count=0
-for(const dir of ['models','surface','sound','plates','assets']){
+for(const dir of ['models','surface','sound','loading','assets']){
   const files=await readdir('dist/'+dir)
   for(const name of files){
     const src=dir+'/'+name

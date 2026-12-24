@@ -17,7 +17,7 @@ test('Wing glass uses the correct inboard edge, FOV and aspect on a banked turn'
     const wing=wingMirror(side)
     wing.follow(cab)
     const {camera,target}=wing
-    assert.equal(camera.aspect,target.width/target.height)
+    assert.deepEqual([target.width,target.height],[256,512])
     assert(!camera.layers.isEnabled(2)&&camera.layers.isEnabled(5)&&camera.layers.isEnabled(10))
     assert.equal(target.texture.minFilter,LinearFilter)
     assert.equal(target.texture.magFilter,LinearFilter)
@@ -61,20 +61,29 @@ test('Palm tiles instance the original sites and select lower detail for reflect
 })
 
 test('High-DPI presentation and scene buffers cap at 1.5x without limiting photo export',t=>{
-  const previous=globalThis.devicePixelRatio
-  globalThis.devicePixelRatio=3
-  t.after(()=>{if(previous===undefined)delete globalThis.devicePixelRatio
-    else globalThis.devicePixelRatio=previous})
+  const previous=globalThis.window
+  globalThis.window={devicePixelRatio:3}
+  t.after(()=>{if(previous===undefined)delete globalThis.window
+    else globalThis.window=previous})
   const sizes={},record=key=>(w,h)=>{sizes[key]=[w,h]}
   const host={canvas:{clientWidth:800,clientHeight:480},camera:new PerspectiveCamera(),
-    r:{setSize:record('out')},mainTarget:{setSize:record('main')},mirrorTex:{setSize:record('wet')},
+    u:{planarRoad:{}},r:{getPixelRatio:()=>sizes.ratio,setPixelRatio:d=>{sizes.ratio=d},
+      setSize:(w,h)=>{sizes.out=[w*sizes.ratio,h*sizes.ratio]}},mainTarget:{setSize:record('main')},mirrorTex:{setSize:record('wet')},
     cockpit:{wings:[{target:{setSize:record('wing')}}]},optics:{resize(){}},
     adaptive:false,scale:1.17,view:profiles.at(-1),mirrorScale:.4}
   Renderer.prototype.resize.call(host)
   assert.deepEqual(sizes.out,[1200,720])
   assert.deepEqual(sizes.main,sizes.out)
-  assert.deepEqual(sizes.wing,[288,384])
+  assert.equal(sizes.ratio,1.5)
+  assert.deepEqual(sizes.wing,[256,512])
   Renderer.prototype.resize.call(host,800*480*4)
   assert.deepEqual(sizes.out,[1600,960])
-  assert.deepEqual(sizes.wing,[384,512])
+  assert.deepEqual(sizes.wing,[256,512])
+  for(const [index,width,height] of [[1,128,256],[2,256,384],[3,256,512]]){
+    host.view=profiles[index]
+    host.mirrorScale=host.view.mirror
+    Renderer.prototype.resize.call(host)
+    assert.deepEqual(sizes.wing,[width,height])
+    assert.equal(host.u.planarRoad.value,index!==1)
+  }
 })

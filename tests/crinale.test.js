@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {LightRig} from '../src/light.js'
 import {Crinale,total,pitch,offsets,hi,lo} from '../src/crinale.js'
-import {LENGTH,terrainHeight} from '../src/route.js'
+import {LENGTH,clearBridge,terrainHeight} from '../src/route.js'
 import {profiles} from '../src/fidelity.js'
 
 const raw=readFileSync(new URL('../public/models/crinale.bin',import.meta.url))
@@ -18,7 +18,8 @@ test('The mountain relief keeps the detailed survey heights within 16 mm',()=>{
   assert(g.index.array instanceof Uint16Array)
   for(const i of g.index.array)assert(i<total)
   for(let i=0;i<total;i+=17){
-    assert(Math.abs(g.attributes.position.getY(i)-terrainHeight(g.attributes.survey.getX(i),offsets[i%offsets.length]))<.016)
+    const d=g.attributes.survey.getX(i),l=offsets[i%offsets.length]
+    assert(Math.abs(g.attributes.position.getY(i)-clearBridge(d,l,terrainHeight(d,l),pitch))<.016)
     assert(Number.isFinite(g.attributes.normal.getY(i)))
   }
 })

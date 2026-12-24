@@ -4,6 +4,7 @@
 import {altitude,bank,blend,bridges,CHUNK,creekExtent,creekHead,creekWidth,drift,forests,heading,
   noise,random,ranges,TAU,towns,tunnels} from './route.js'
 import {biomeWeights} from './biomes.js'
+import {stationGap} from './route.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 
@@ -14,6 +15,7 @@ export const crowns=[.884,.919,.505]
 export const tips=[.811,.96,1.121]
 const sites=[38,42,45]
 function clearing(d,s){
+  if(s>0&&stationGap(d)<50)return true
   if(ranges(d,bridges,26)||ranges(d,tunnels,8)||ranges(d,towns,7))return true
   if(s<0)return d>8657&&d<8890||d>1058&&d<1224||d>2204&&d<2265||d>8878&&d<9135
   return d>2161&&d<2216||d>1264&&d<1294||d>8944&&d<9021

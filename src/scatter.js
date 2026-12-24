@@ -1,5 +1,6 @@
 import {Matrix4,Quaternion,Euler,Vector3 as V} from 'three'
 import {palmSite} from './palms.js'
+import {bridgeApproach,stationGap} from './route.js'
 import {biomeWeights} from './biomes.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
@@ -71,7 +72,7 @@ export function scatter(index){
     n+=STRIDE
   }
   // Protect the survey envelopes of the final promenade and the high lift.
-  const plaza=(d,l)=>l<0?d>=8882&&d<9132:d>=8947&&d<9018&&l<14
+  const plaza=(d,l)=>l<0?d>=8882&&d<9132:d>=8947&&d<9018&&l<14||stationGap(d)<51&&l<15
   function tree(d,l,id,h,a,far=false){
     if(!far&&habitat.coast&&Math.abs(l-palmSite(16*Math.round(d/16)))<2.5)return
     if(Math.abs(l)<24&&ranges(d,towns,7))return
@@ -119,6 +120,9 @@ export function scatter(index){
     records[n-STRIDE+15]=d
   }
   function outcrop(d,s,id,w,h,depth,yaw,offset,tilt,roll,b,g){
+    // A tilted crag can overhang the abutment even with its origin on
+    // dry ground. Include the eroded silhouette and inside-bend compression.
+    if(ranges(d,bridges,bridgeApproach+1.8*Math.hypot(w,h,depth)))return
     // Align each angular boulder to the road, checking its scaled and
     // tilted box against the curb. Keep the low vertices below grade.
     const a=heading(d)
@@ -221,7 +225,7 @@ export function scatter(index){
     for(let i=start/2;i<end/2;i++){
       const {d,l,r,j,yaw,height,gloss}=streamStone(i)
       const ext=creekExtent(d)
-      if(ext<.22)continue
+      if(ext<.22||plaza(d,l))continue
       const p=roadPoint(d,l)
       p.y=creekHead(d)-.087-(1.-ext)*1.48
       put(j,p,r*.859,r*height,r*1.14,-heading(d)+yaw,gloss,.953,yaw*.386,.127)

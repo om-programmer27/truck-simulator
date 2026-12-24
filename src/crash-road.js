@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {bank,bridges,clamp,curve,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
+import {bank,bridgeApproach,bridges,clamp,curve,deckWidths,deckMargins,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
 import {railKind,STONE} from './rails.js'
 
 const {abs,cos,sin,sqrt,min,max,sign,round}=Math
@@ -7,8 +7,6 @@ const center=new Vector3()
 const crown=.00117
 // Metres from the same surveys as art/tunnels.py and art/bridges.py.
 const vaultRises=[4.68,4.93,4.45,4.99,4.76,4.91,4.87,4.59,4.79,4.51]
-const decks=[7.94,6.59,6.74,7.59,6.85,6.63,6.39,6.87,8.34,6.76,7.83]
-const parapets=[.954,.427,.31,.427,.31,.427,.31,.31,.954,.427,.954]
 const boreWidth=5.52,spring=2.92
 
 // Solve the horizontal arc projection first. A vertical drop must not move
@@ -55,13 +53,13 @@ export class Ground {
         this.kerb=.257+min(0,edge)*.25*(.257-(l>0?.124:.023))
       }
       if(nearVerge&&!bore){
-        const span=ranges(d,bridges,24)
+        const span=ranges(d,bridges,bridgeApproach)
         if(span){
           const index=bridges.indexOf(span)
           const gap=min(d-span[0],span[1]-d)
-          this.deck=4.974+(decks[index]-4.974)*smooth(-24,-4,gap)
-          this.coping=max(5.192,this.deck-parapets[index])
-          this.stone=parapets[index]===.427
+          this.deck=4.974+(deckWidths[index]-4.974)*smooth(-bridgeApproach,-4,gap)
+          this.coping=max(5.192,this.deck-deckMargins[index])
+          this.stone=deckMargins[index]===.427
         }
         if(l>0||span)this.kerb=.124
         const kind=railKind(2*Math.floor(d/2),l>0?1:-1)

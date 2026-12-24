@@ -9,7 +9,7 @@ export const touchLabels={
 }
 export const groups=[
   ['Video',[
-    ['quality','Graphics','Higher detail draws more distant trees, rocks and road furniture.'],
+    ['quality','Graphics','Adjust shadows, wet-road reflections, mirrors and foliage distance. The HUD cycles Low, Medium and High.'],
     ['dynamic','Adaptive resolution','Adjust resolution while driving to keep the picture moving smoothly.'],
     ['frameLimit','Frame limit','Display follows your screen’s refresh rate.'],
     ['motion','Motion blur','Soften the road and scenery at speed.'],

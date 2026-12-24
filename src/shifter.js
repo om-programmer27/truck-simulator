@@ -22,7 +22,13 @@ function ease(t){
 }
 export function selectorMoving(s){return poses.get(s)?.moving}
 
-export function selectorPose(s,exterior=false){
+// The glove closes on the knob before the lever leaves its detent.
+const approach=.17,depart=.19,travel=.15,arrive=depart+travel,finish=.53
+function handProgress(t){
+  return Math.max(0,Math.min(1,t/approach,(finish-t)/.17))
+}
+
+export function selectorPose(s,exterior=false,hands=false){
   const manual=!!s.manual&&!s.autopilot
   const gear=s.gear??0
   const high=Number(!!s.range||gear>6)
@@ -40,7 +46,8 @@ export function selectorPose(s,exterior=false){
     const from=shifting&&s.shiftFrom!=null?s.shiftFrom:gear
     const start=detent(from,manual)
     const range=shifting&&from>0?Number(from>6):high
-    p={ride:s.ride,time,clock,...start,active:start.gate,manual,high:range,split:range,moving:false}
+    p={ride:s.ride,time,clock,...start,active:start.gate,manual,high:range,split:range,moving:false,
+      gear:from,handTime:finish,display:gearLabel(s),reach:0}
     poses.set(s,p)
   }
   const dt=time&&p.time===0?time:Math.max(0,clock-p.clock)
@@ -48,14 +55,23 @@ export function selectorPose(s,exterior=false){
   p.time=time
   const changeGate=gate!==p.gate||manual!==p.manual
   const timed=changeGate&&shifting&&gear>0
+  p.handTime=Math.min(finish,p.handTime+dt)
+  // Chain shifts from the current reach, even partway through the return.
+  if(hands&&(changeGate||gear!==p.gear||high!==p.high)){
+    p.handTime=approach*handProgress(p.handTime)
+  }
+  p.gear=gear
+  p.reach=ease(handProgress(p.handTime))
+  if(p.handTime>=arrive)p.display=gearLabel(s)
+  const wait=Math.max(0,depart-p.handTime)
   if(changeGate){
     p.fromX=p.x
     p.fromY=p.y
     p.fromGate=manual===p.manual?p.active:'N'
     p.gate=gate
     p.manual=manual
-    p.duration=timed?s.shiftLength:.24
-    p.elapsed=timed?s.shiftLength-s.shift:0
+    p.duration=hands?travel:timed?s.shiftLength:.24
+    p.elapsed=hands?-wait:timed?s.shiftLength-s.shift:0
   }else if(p.travelling)p.elapsed+=dt
   if(changeGate||p.travelling){
     const t=Math.min(1,p.elapsed/p.duration)
@@ -77,14 +93,14 @@ export function selectorPose(s,exterior=false){
   if(high!==p.high){
     p.fromSplit=p.split
     p.high=high
-    p.splitDuration=timed?p.duration:.24
-    p.splitElapsed=timed?p.elapsed:0
+    p.splitDuration=hands?travel:timed?p.duration:.24
+    p.splitElapsed=hands?-wait:timed?p.elapsed:0
   }else if(p.split!==high)p.splitElapsed+=dt
   if(p.split!==high){
     const t=p.splitElapsed/p.splitDuration
     p.split=t>=1?high:p.fromSplit+(high-p.fromSplit)*ease(t)
   }
-  p.moving=!!p.travelling||p.split!==high
+  p.moving=p.handTime<finish||!!p.travelling||p.split!==high
   // Keep the departure gate lit until the knob reaches the neutral rail.
   p.active=Math.abs(p.y)<.14?'N':p.x===column&&p.y*row>0?gate:p.fromGate
   return p

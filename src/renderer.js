@@ -53,6 +53,10 @@ import {loadWings} from './wings.js'
 import {setCoat} from './patina.js'
 import {Glance} from './glance.js'
 import {loadStella} from './stella.js'
+import {loadingBay} from './loading-bay.js'
+import {fuelMarkers} from './stations.js'
+import {stationGap} from './route.js'
+import {bay} from './freight.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
@@ -90,9 +94,14 @@ export class Renderer {
     this.canvas=canvas
     this.report=report
     this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false})
+    this.r.toneMapping=T.ACESFilmicToneMapping
     this.r.info.autoReset=false
     this.r.setClearColor(0x89949e)
     this.scene=new T.Scene()
+    this.bay=loadingBay()
+    this.scene.add(this.bay.mesh)
+    this.fuelMarkers=fuelMarkers()
+    this.scene.add(this.fuelMarkers)
     // Transform dynamic objects once, then reuse the results for every
     // shadow, paint, glass and asphalt pass in the same frame.
     this.scene.matrixWorldAutoUpdate=false
@@ -269,9 +278,8 @@ export class Renderer {
   resize(exportPixels=0){
     this.width=Math.max(2,this.canvas.clientWidth);this.height=Math.max(2,this.canvas.clientHeight)
     const ratio=this.width/this.height
-    // Targets and presentation are already sized in physical pixels. Keep
-    // WebGLRenderer at 1 so it does not multiply the capped DPR again.
-    const dpr=Math.min(1.5,devicePixelRatio||1)
+    const dpr=Math.min(window.devicePixelRatio,1.5)
+    if(this.r.getPixelRatio()!==dpr)this.r.setPixelRatio(dpr)
     const factor=exportPixels?Math.min(4096/Math.max(this.width,this.height),Math.sqrt(exportPixels/(this.width*this.height))):
       Math.min(1.5,screenScale(this.width,this.height,dpr,this.scale,renderPixelCap(this.view,this.handheld)))
     const w=Math.max(2,Math.round(this.width*factor)),h=Math.max(2,Math.round(this.height*factor))
@@ -279,18 +287,21 @@ export class Renderer {
     this.camera.updateProjectionMatrix()
     const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&!exportPixels
     const [outW,outH]=outputExtent(w,h,this.width,this.height,dpr,reconstruct)
-    if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW,outH,false)
+    // setSize takes logical dimensions. Offscreen targets and photo exports
+    // are already in physical pixels, so apply DPR only once.
+    if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW/dpr,outH/dpr,false)
     this.mainTarget.setSize(w,h)
-    // Size to the on-screen pane. Avoid reallocating for minor changes
-    // in adaptive scale, and reserve extra samples for HD and photo views.
-    const wingHeight=exportPixels||h>=1000?512:this.view===profiles[1]||h<590?320:384
-    for(const {target} of this.cockpit.wings)target.setSize(wingHeight*3/4,wingHeight)
+    const {wingWidth,wingHeight}=this.view
+    for(const {target} of this.cockpit.wings)target.setSize(wingWidth,wingHeight)
     const {detail:density}=effectPlan(this.view,this.scale,this.adaptive,exportPixels)
     this.optics.resize(w,h,density,outW,outH)
     // Resolve subpixel rails and wires while stopped. During a drive the
     // temporal resolve and the dynamic resolution budget share this work.
-    const ms=exportPixels?Math.max(.748,this.mirrorScale):this.mirrorScale
-    this.mirrorTex.setSize(Math.max(144,Math.round(ms*w)),Math.max(108,Math.round(ms*h)))
+    this.u.planarRoad.value=this.mirrorScale>0
+    if(this.u.planarRoad.value){
+      const ms=exportPixels?Math.max(.748,this.mirrorScale):this.mirrorScale
+      this.mirrorTex.setSize(Math.max(144,Math.round(ms*w)),Math.max(108,Math.round(ms*h)))
+    }else this.mirrorTex.setSize(1,1)
     // A resolution change needs a fresh road mirror. It leaves the actual
     // positions of the sun, probe and vehicle unchanged. Preserve those
     // maps rather than rebuilding the entire cube on the first throttle.
@@ -453,7 +464,8 @@ export class Renderer {
       const z=v.z+(look?0:(relAspect-1)*1.13+speed*.28)
       const tunnel=look?0:blend(d-z,tunnels,24)
       const y=mix(v.y+(!look?(relAspect-1)*.52:0),4.55,tunnel)
-      const offset=look?0:-(this.camIndex?2.55:3.45)*(1-tunnel)
+      const pullOff=smooth(36,16,stationGap(d-12))*smooth(3,6,l)
+      const offset=look?0:-(this.camIndex?2.55:3.45)*(1-tunnel)-pullOff*4
       const da=rot+(look?.04:.196)*lead
       cam.position.copy(this.car.position)
       cam.position.x+=Math.cos(rot)*offset-Math.sin(rot)*z
@@ -461,6 +473,12 @@ export class Renderer {
       cam.position.y+=y-g*z+(s.shake||0)
       cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
       cam.rotation.set(Math.atan(g)-mix(v.tilt,.216,tunnel)+(s.pitch||0)*.32,-da+Math.atan(offset/(z-2)),(s.camRoll||0)+bank(d)*.48,'YXZ')
+      if(s.contract&&!look&&d>bay.d-29){
+        // Lift chase views smoothly so the driver can see both rear corners.
+        const blend=smooth(bay.d-29,bay.d,d)
+        cam.position.y+=blend*8
+        cam.rotation.x-=blend*.43
+      }
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)
@@ -560,12 +578,12 @@ export class Renderer {
       this.bridges.update(d,this.view,around,true)
       this.tunnels.update(d,this.view,around,true)
       this.nature.selectPass(4)
-      for(const wing of cockpit.wings){
-        wing.follow(cockpit.root)
-        u.eyePos.value.copy(wing.camera.position)
-        r.setRenderTarget(wing.target)
-        r.render(this.scene,wing.camera)
-      }
+      // One persistent image per side. At 60 Hz each pane gets 30 updates.
+      const wing=cockpit.wings[this.frame&1]
+      wing.follow(cockpit.root)
+      u.eyePos.value.copy(wing.camera.position)
+      r.setRenderTarget(wing.target)
+      r.render(this.scene,wing.camera)
     }finally{
       r.shadowMap.autoUpdate=auto
       u.sight.value=sight
@@ -602,8 +620,11 @@ export class Renderer {
     this.villages.update(d)
     this.funivia.update(d,time)
     this.stella.update(d,time)
+    this.bay.update(s)
+    this.fuelMarkers.visible=stationGap(d)<340
     const shutter=this.motion&&!still&&!orbit
     this.updateCar(s,shutter)
+    const wasInCab=this.cockpit.root.visible
     this.positionCamera(s,orbit)
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
@@ -640,7 +661,7 @@ export class Renderer {
       this.reflections(d)
       this.paintFrame=this.frame
     }
-    if(reframe||(schedule&1)&&this.u.damp.value>.001){
+    if(this.u.planarRoad.value&&(reframe||(schedule&1)&&this.u.damp.value>.001)){
       this.roadFrame=this.frame
       this.mirror(d)
       this.mirrorMark=d
@@ -649,6 +670,9 @@ export class Renderer {
     this.hadOrbit=!!orbit
     this.wasLooking=this.look.enabled
     this.wasIncident=this.incident
+    // A parked cab may otherwise freeze after one draw with a newly
+    // allocated pane still blank. Finish the pair on the next frame.
+    this.wingsPending=this.cockpit.root.visible&&(!wasInCab||this.force)
     if(this.cockpit.root.visible)this.drawWings(d,around)
     this.nature.selectPass(0)
     this.optics.expose(this.camera,this.car,time,reframe,still||!!orbit||time===0,this.motion,0,this.lens)

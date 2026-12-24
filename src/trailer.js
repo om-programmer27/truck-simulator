@@ -8,8 +8,8 @@ const {abs,cos,sin}=Math
 const euler=new Euler(),up=new Vector3(0,1,0),offset=new Vector3()
 const pin=new Vector3(),rotation=new Quaternion()
 
-export function newTrailer(){
-  return {attached:true,angle:0,rate:0,parked:null}
+export function newTrailer(cargoMass=0){
+  return {attached:true,cargoMass,angle:0,rate:0,parked:null}
 }
 
 // Same road frame as Renderer.updateCar. Suspension moves the cab independently
@@ -27,6 +27,12 @@ function alignment(s){
   const delta=hitch(s)-p.heading
   offset.subVectors(pin,p.position).applyAxisAngle(up,p.heading)
   return Math.atan2(sin(delta),cos(delta))
+}
+
+// Project the actual kingpin into a fixed yard frame. Positive z is aft.
+export function hitchOffset(s,origin,yaw){
+  hitch(s)
+  return offset.subVectors(pin,origin).applyAxisAngle(up,yaw)
 }
 
 export function canCouple(s){

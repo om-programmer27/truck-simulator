@@ -25,7 +25,7 @@ export class Journey{
     this.available=!!this.saved
   }
   checkpoint(s,closing=false){
-    if(this.staging||s.pair||s.racing||s.competing||!s.started||s.wrecked||s.finished)return
+    if(this.staging||s.contract||s.pair||s.racing||s.competing||!s.started||s.wrecked||s.finished)return
     const d=Math.floor(s.d)
     if(!valid(d)||s.d-(this.origin??s.entry)<80)return
     if(!closing&&Math.abs(d-this.last)<180)return

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {stationGap,forecourt,rightKerb} from './route.js'
+import {stationHardware} from './stations.js'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind,TIMBER,STONE} from './rails.js'
 import {railEye,railEnds,vergeItems,finishWorks} from './roadworks.js'
@@ -177,7 +179,27 @@ function fixtures(b,g,d){
       b.endNodes.push(railEnds(b,d,side,kind))
       b.rails.push(d,side*kind,first,b.pos.length/3)
     }
-    if(!bridge){
+    const fuel=stationGap(d+1)<48
+    if(fuel){
+      if(stationGap(d)===0)stationHardware(b,d)
+      // Join the crowned road edge to a tapered concrete deck. Its inner
+      // kerb follows exactly the same lateral limit as barrierContact.
+      const edge=rightKerb
+      const point=(t,x,h=0)=>roadPoint(t,x,h-.00117*x*x)
+      const outer=t=>Math.max(4.59,edge(t)+1.98*forecourt(t))
+      const surface=[.32,.344,.36],paint=[.89,.82,.53]
+      const strip=(x,y,h,k,tone)=>b.face(point(d,x(d),h),point(d,y(d),k),
+        point(d+2,y(d+2),k),point(d+2,x(d+2),h),tone,.18)
+      strip(()=>4.585,outer,0,0,surface)
+      strip(outer,outer,0,-1.3,concrete)
+      strip(edge,edge,-.035,.16,concrete)
+      strip(edge,t=>edge(t)+.18,.16,.16,paint)
+      strip(t=>edge(t)+.18,t=>edge(t)+.18,.16,-.035,concrete)
+      if(stationGap(d)<40&&d%4===0){
+        b.box(point(d,edge(d)+.09,.49),.105,.72,.105,heading(d),dark)
+        b.box(point(d,edge(d)+.09,.79),.115,.12,.115,heading(d),paint,.1,.6)
+      }
+    }else if(!bridge){
       const edge=b.pos.length/3
       ribbon(b,d,4.35,-.061,4.35,.086,concrete)
       ribbon(b,d,4.35,.086,4.368,.107,concrete)
@@ -187,8 +209,15 @@ function fixtures(b,g,d){
       span(b,edge,1,2)
     }
     const marker=signAt(d)
-    if(marker)erect(g,marker)
-    if(!village&&!bridge)vergeItems(b,d)
+    if(marker){
+      // Retain bend warnings outside the widened kerb. Move the coastal
+      // warning beyond the end of the canopy so the pumps do not mask it.
+      if(fuel&&marker.side>0){
+        const at=stationGap(d)<10?d+10:d
+        erect(g,{...marker,d:at,x:rightKerb(at)+.72})
+      }else erect(g,marker)
+    }
+    if(!village&&!bridge&&!fuel)vergeItems(b,d)
   }
 }
 

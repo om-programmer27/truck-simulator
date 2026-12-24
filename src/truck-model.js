@@ -272,7 +272,7 @@ export function poseTrailer(motor,s,scene){
   }else{
     if(pivot.parent!==motor)motor.add(pivot)
     pivot.position.set(0,TRUCK.fifthWheelHeight,TRUCK.rear)
-    pivot.rotation.set(0,t?.angle||0,0)
+    pivot.rotation.set(0,t?.angle||0,t?.cargoMass?s.roll*.46:0,'YXZ')
     motor.landingGear.position.y=.46
   }
 }

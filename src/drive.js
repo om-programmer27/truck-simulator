@@ -1,4 +1,7 @@
 import {newTrailer,toggleTrailer} from './trailer.js'
+import {bay,contract,cargoImpact,releaseWarning,stepFreight} from './freight.js'
+import {stepFuel} from './fuel.js'
+import {engines} from './garage.js'
 import {AUTO,senseRain,wiperLabels} from './truck-systems.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {climate} from './climate.js'
@@ -69,12 +72,16 @@ export class Drive {
     this.shift=0
     this.rpm=clamp(this.setRatio(true),630,this.maxRPM)
   }
-  reset(distance=0,mode=this.mode){
+  reset(distance=0,mode=this.mode,job=null){
+    this.engineOn=true
+    this.fuel=100
+    this.pump=null
     if(mode!=='pair')this.pair=null
     const d=mode==='race'?0:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
-    Object.assign(this,{mode,d,trailer:newTrailer(),l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
+    this.contract=job&&mode==='drive'&&d===0?contract(job):null
+    Object.assign(this,{mode,d,trailer:newTrailer(this.contract?.job.kg),l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
       started:false,finished:false,sector:stageAt(d),entry:d,passes:0,
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
@@ -86,6 +93,11 @@ export class Drive {
     this.updateTraffic(0)
   }
   get car(){return lineup[this.carId]}
+  get tune(){return this.mode==='drive'?this.upgrades:null}
+  get horsepower(){return this.tune?engines[this.tune.engine]:this.car.power}
+  get mass(){return this.trailer.attached?this.car.weight+this.trailer.cargoMass:this.car.weight*.54}
+  get roadEnd(){return this.contract?bay.end:LENGTH}
+  get steeringLock(){return setup[this.carId].lock}
   get maxRPM(){return setup[this.carId].redline}
   get kmh(){return abs(this.vel)*3.6}
   get timing(){return this.runTime+this.penalty}
@@ -93,9 +105,16 @@ export class Drive {
   get competing(){return this.mode==='race'}
   recover(){
     if(this.finished)return
+    const tow=this.fuel===0
+    if(tow)this.fuel=25
+    this.pump=null
     this.hitHistory.clear()
     this.pair?.resetCar()
-    if(this.trailer.attached)this.trailer=newTrailer()
+    if(this.trailer.attached)this.trailer=newTrailer(this.trailer.cargoMass)
+    if(this.contract&&!this.trailer.parked){
+      this.contract.reverse=0
+      this.contract.aligned=false
+    }
     const penalty=this.racing&&this.started&&!this.wrecked?3:0
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
@@ -112,22 +131,34 @@ export class Drive {
       if(!occupied||d<=0)break
       d=max(0,d-2.65)
     }
-    const speed=this.wrecked?0:clamp(this.vel,0,9)
+    const speed=this.wrecked||tow||!this.engineOn?0:clamp(this.vel,0,9)
     this.d=d
     this.l=l
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
     this.vel=speed
-    this.rpm=clamp(this.setRatio(true),630,this.maxRPM)
+    this.rpm=this.engineOn===false?0:clamp(this.setRatio(true),630,this.maxRPM)
     this.prevHeading=heading(d)
     this.passing=null
     this.nextPlan=0
     this.cruiseLane=l
     this.updateTraffic(0)
-    this.event('recover',{penalty})
+    this.event('recover',{penalty,tow})
+  }
+  toggleIgnition(){
+    if(this.wrecked||this.finished)return
+    if(this.engineOn&&Math.hypot(this.vel,this.sideVel)*3.6>=1)return 'Stop before switching off the engine'
+    if(this.autopilot)this.toggleCruise()
+    this.engineOn=!this.engineOn
+    this.rpm=this.engineOn?630:0
+    this.reverseHold=this.driveLoad=this.throttle=this.request=0
+    this.idle=0
+    return this.engineOn?'Engine on':'Engine off · Enter to start'
   }
   toggleCruise(){
+    if(!this.engineOn)return false
     if(this.racing||this.competing||this.finished||this.wrecked)return false
+    if(!this.autopilot&&this.contract&&this.d>=bay.crawl)return false
     this.autopilot=!this.autopilot
     this.passing=null
     this.nextPlan=0
@@ -141,7 +172,7 @@ export class Drive {
     return this.autopilot
   }
   paddle(direction){
-    if(this.wrecked||this.finished||this.gear<0||!this.started)return false
+    if(!this.engineOn||this.wrecked||this.finished||this.gear<0||!this.started)return false
     if(this.autopilot)this.toggleCruise()
     // Allow immediate manual 12-speed shifting when pressing Z/X
     if(!this.manual)this.manual=true
@@ -149,7 +180,13 @@ export class Drive {
     this.request=direction
     return true
   }
-  toggleTrailer(){return toggleTrailer(this)}
+  toggleTrailer(){
+    if(this.contract&&this.trailer.attached){
+      const warning=releaseWarning(this)
+      if(warning)return warning
+    }
+    return toggleTrailer(this)
+  }
   toggleRange(){
     if(this.wrecked||this.finished)return false
     this.range=this.range?0:1
@@ -258,6 +295,7 @@ export class Drive {
       this.throttle=0
     }
     this.contact=data
+    cargoImpact(this,data)
     if(!wasWrecked)this.pair?.rail?.(data,this.time)
     this.hitTimer=data.traffic ? .42:.364
     this.hitHistory.set(key,{until:this.time+this.hitTimer,deltaV:data.deltaV})
@@ -282,8 +320,8 @@ export class Drive {
     mechanicalDamage(this,this.carId,point,deltaV)
     this.notifyContact({
       force:clamp(.065+deltaV/12.3,.065,1),side,traffic,
-      point,normal:[side,0,0],energyJ:.5*this.car.weight*deltaV**2,
-      normalImpulse:this.car.weight*deltaV,tangentImpulse:0,slipSpeed:0,
+      point,normal:[side,0,0],energyJ:.5*this.mass*deltaV**2,
+      normalImpulse:this.mass*deltaV,tangentImpulse:0,slipSpeed:0,
       speed:this.vel,deltaV,other:null,otherPoint:null,otherNormal:null,
       otherDeltaV:0,scrape:false,closing:deltaV,critical:deltaV>=WRECK_DELTA_V&&!this.wrecked
     })
@@ -312,6 +350,11 @@ export class Drive {
     }
     if(active&&this.autopilot)this.toggleCruise()
     if(this.autopilot)control=this.pace(dt)
+    if(!this.engineOn)control={hand:1,brake:0,turn:0,throttle:0}
+    if(this.pump){
+      if(control.throttle>.01||this.wrecked)this.pump=null
+      else control={hand:1,brake:.5,turn:0,throttle:0}
+    }
     if(!this.started&&(control.throttle>.01||this.vel>.21)){
       this.started=true
       this.event('start')
@@ -361,20 +404,23 @@ export class Drive {
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
-    if(!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
+    stepFuel(this,dt)
+    const delivered=this.contract&&stepFreight(this,dt)
+    const gate=min(LENGTH,(this.sector+1)*STAGE)
+    if(!this.wrecked&&(delivered||this.d>=gate&&(!this.contract||gate<LENGTH))){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
       this.sectorPeaks.push(this.legPeak)
       this.legPeak=0
       this.lastGate=this.timing
       this.sector++
-      if(this.d>=LENGTH){
+      if(delivered||!this.contract&&this.d>=LENGTH){
         this.finished=true
         this.autopilot=false
         this.vel=this.lat=this.sideVel=this.rot=0
         this.throttle=0
         this.brake=this.brakeLight=1
-        this.rpm=630
+        this.rpm=this.engineOn?630:0
         this.gear=1
         this.event('finish')
       }else this.event('split',split)

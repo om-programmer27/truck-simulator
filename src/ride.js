@@ -1,4 +1,5 @@
 import {nearestJoint} from './bays.js'
+import {forecourt} from './route.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
@@ -142,7 +143,8 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     // Each dual hub has two tread centres 344 mm apart on the scaled
     // truck. Only the nearer tread touches a line, stud or shoulder.
     const lane=abs(l),twin=i<2?0:.172*abs(i<4?cy:cy*ca+sy*sa)
-    w.shoulder=smooth(3.71,4.36,lane+twin)
+    const apron=l>0?5*forecourt(d):0
+    w.shoulder=smooth(3.71+apron,4.36+apron,lane+twin)
     const dash=abs(((d+5)%9+9)%9-4.5)
     w.paint=1-smooth(.019,.151,abs(abs(lane-3.937)-twin))+
       (1-smooth(.019,.151,abs(lane-twin)))*(1-smooth(1.63,1.78,dash))

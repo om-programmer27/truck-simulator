@@ -90,7 +90,7 @@ function backplate(c,limit,imperial){
   c.fillRect(305,225,350,2)
 }
 
-function gauges(c,s,speed,rpm,psi){
+function gauges(c,s,speed,rpm,psi,gearText){
   const rev=clamp(rpm/2500,0,1)
   const hot=rpm>.88*s.maxRPM
   arc(c,tachX,114,0,rev,hot?red:ice,10)
@@ -115,7 +115,7 @@ function gauges(c,s,speed,rpm,psi){
   label(c,psi<65?'LOW':'AIR',airX,256,32,air,680)
 
   label(c,speed,415,118,141,white,620,'center','',205)
-  label(c,gearLabel(s),593,119,76,hot?amber:ice,685)
+  label(c,gearText,593,119,76,hot?amber:ice,685)
   label(c,s.manual&&!s.autopilot?'MAN':'AUTO',593,199,29,silver,635)
 }
 
@@ -144,7 +144,7 @@ function telltales(){
     }
     lamp(arrow,321,36,s.signalLeftFlash&&'#48ff94')
     lamp(arrow,639,36,s.signalRightFlash&&'#48ff94',true)
-    lamp(beam,480,36,s.highBeam?'#489fff':s.lowBeam&&'#65dc92')
+    lamp(beam,386,36,s.highBeam?'#489fff':s.lowBeam&&'#65dc92')
     const engine=s.jakeActive?'#61ffab':s.jakeBrake&&amber
     const brake=s.retarder&&amber,lock=s.diffLock&&amber
     lamp(jake,312,261,engine)
@@ -155,6 +155,26 @@ function telltales(){
     label(c,'RET',509,261,25,brake||off,650)
     label(c,'DIFF',636,261,25,lock||off,650)
   }
+}
+
+function diesel(c,fuel){
+  const color=fuel===0?red:fuel<15?amber:ice
+  c.fillStyle=color
+  c.fillRect(421,20,23,30)
+  c.fillRect(418,48,29,4)
+  c.fillStyle='#122332'
+  c.fillRect(425,24,15,10)
+  c.beginPath()
+  c.moveTo(443,37);c.lineTo(449,37);c.lineTo(449,45)
+  c.lineTo(455,45);c.lineTo(455,31);c.lineTo(448,24)
+  c.strokeStyle=color;c.lineWidth=3;c.stroke()
+  const barY=fuel<15?46:29
+  c.fillStyle='#375163'
+  c.fillRect(465,barY,74,14)
+  c.fillStyle=color
+  c.fillRect(465,barY,74*fuel/100,14)
+  label(c,Math.ceil(fuel)+'%',576,36,26,color,680)
+  if(fuel<15)label(c,fuel===0?'LIMP':'LOW',502,25,26,color,720)
 }
 
 // Use the same north-up relief plate and world coordinates as the road.
@@ -274,8 +294,8 @@ export function createTruckDisplays(){
   const chart=canvas(512,320),lamps=telltales(),drawMap=navigationChart(chart,atlas)
   let lastRadio=-1,tuned=false
   let lastTime=-1,lastMap=-1,limit,units,gear,lights,lastRPM,lastSpeed,lastPSI
-  let lastD,lastL,lastYaw,relief
-  function update(s,imperial=false,radio){
+  let lastD,lastL,lastYaw,relief,lastFuel
+  function update(s,imperial=false,radio,gearText=gearLabel(s)){
     const t=s.time??0
     const change=units!==imperial||limit!==s.maxRPM
     const reset=change||t<lastTime||t<lastMap||Math.abs(s.d-lastD)>25
@@ -292,13 +312,17 @@ export function createTruckDisplays(){
     const speed=Math.round((s.kmh??Math.abs(s.vel)*3.6)*(imperial?.621371:1))
     const rpm=Math.round(s.rpm??0),psi=Math.round(s.airPressure??115)
     const moving=speed!==lastSpeed||rpm!==lastRPM||psi!==lastPSI
-    if(reset||s.gear!==gear||lights!==signals||(moving&&t-lastTime>=1/30)){
+    const fuel=s.fuel??100
+    const fuelMark=Math.ceil(fuel)+(fuel<15?101:0)
+    if(reset||gearText!==gear||lights!==signals||fuelMark!==lastFuel||(moving&&t-lastTime>=1/30)){
       face.drawImage(base.canvas,0,0)
-      gauges(face,s,speed,rpm,psi)
+      gauges(face,s,speed,rpm,psi,gearText)
       lamps(face,s)
+      diesel(face,fuel)
+      lastFuel=fuelMark
       cluster.uniforms.screenMap.value.needsUpdate=true
       lastTime=t
-      gear=s.gear
+      gear=gearText
       lights=signals
       lastSpeed=speed
       lastRPM=rpm

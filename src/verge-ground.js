@@ -1,6 +1,6 @@
 // Distances (m) from the centreline at which the shoulder is triangulated.
 // Terrain, placement and the route map use these same survey stations.
-import {altitude,bank,bridges,groundPoint,heading,ranges,roadPoint,smooth} from './route.js'
+import {altitude,bank,bridgeApproach,bridges,deckWidths,groundPoint,heading,ranges,roadPoint,smooth} from './route.js'
 
 export const cuts=[4.235,4.54,4.97,5.57,6.24,7.19,8.35,9.43,11.02,13.43,16.58,20.64,25.9,32,36.4,41,46.6,53,59.7,66,71,79.7,88,97,108.5,121,135,150.5,167,182,202,331,468]
 const {sin,cos,abs,min,max}=Math
@@ -38,10 +38,10 @@ export function socketHeight(d,l,yaw,offset,depth=.1){
     if(Number.isFinite(y))break
   }
   // Match the widening abutment and raised footway in art/bridges.py.
-  const span=ranges(v,bridges,24)
+  const span=ranges(v,bridges,bridgeApproach)
   if(span){
-    const deckWidth=[7.94,6.59,6.74,7.59,6.85,6.63,6.39,6.87,8.34,6.76,7.83][bridges.indexOf(span)]
-    const t=smooth(0,20,min(v-span[0]+24,span[1]+24-v))
+    const deckWidth=deckWidths[bridges.indexOf(span)]
+    const t=smooth(0,20,min(v-span[0],span[1]-v)+bridgeApproach)
     const width=4.974+(deckWidth-4.974)*t
     if(abs(u)<width){
       const onRight=s>0&&(v<span[0]-2||v>span[1]+4)

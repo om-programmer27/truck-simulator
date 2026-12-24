@@ -1,0 +1,81 @@
+#overlay:is(.contracts,.delivery,.upgrades){
+ display:flex;align-items:center;padding:var(--edge);
+ background:linear-gradient(90deg,#060f17a1,transparent 80%)
+}
+#overlay:is(.contracts,.delivery,.upgrades):before{display:none}
+.manifest{
+ --line:#e6f6ff30;--honey:#ffcc66;
+ width:min(550px,48vw);max-height:94vh;overflow:auto;touch-action:pan-y;
+ background:linear-gradient(118deg,#121e28f7,#0b131bf0);
+ box-shadow:0 22px 70px #0006;border-radius:14px;border:1px solid var(--line);
+ padding:clamp(16px,2.25vw,34px);font-size:clamp(13px,1.09vw,17px);
+ font-variant-numeric:tabular-nums;scrollbar-width:thin
+}
+.manifest header,.manifest footer,.manifest dl div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.manifest header{padding-bottom:1.25em;border-bottom:1px solid var(--line);color:#bfccd3}
+.manifest .brand{font-size:1.31em}
+.manifest header b{color:white;margin-left:.36em;font-weight:550}
+.routeStamp{margin-top:1.95em;letter-spacing:.16em;text-transform:uppercase;font-size:.76em;color:var(--honey);font-weight:600}
+.manifest h1{margin:.26em 0;font-size:2.5em;letter-spacing:-.035em;line-height:1.06;font-weight:550}
+.manifest p,.manifest small,.manifest footer{line-height:1.4;color:#bbc9d1}
+.manifest p{margin:0 0 1.45em}
+.manifest nav{display:grid;gap:.64em}
+.manifest .row:before,.manifest .row:after{display:none}
+.manifest .row{
+ min-height:0;letter-spacing:0;font:inherit;text-align:left;white-space:normal;
+ padding:1.14em .95em;gap:.9em;border-radius:8px;border:1px solid var(--line);
+ background:#ffffff08;color:#f7f8f8;transition:background .16s,border-color .16s
+}
+.manifest .row.selected,.manifest .row:focus-visible{background:#ffba3617;border-color:var(--honey);color:white}
+.manifest .row svg{color:#b2c5cf;flex:none}
+.manifest .offer svg:first-child{width:2.46em;height:2.46em}
+.manifest .row.selected svg{color:var(--honey)}
+.manifest .offer b{font-size:1.12em;font-weight:550}
+.manifest small{display:block;margin-top:.28em;font-size:.87em}
+.manifest strong{margin-left:auto;color:var(--honey);font-size:1.18em;font-weight:550}
+.manifest footer{margin-top:1.36em;font-size:.9em}
+.manifest .skipJob{width:auto;padding:.5em .74em}
+.manifest dl{margin:1.6em 0}
+.manifest dl div{padding:.94em 0;border-top:1px solid var(--line)}
+.manifest dd{margin:0;font-weight:600}
+.manifest dl div:last-child{color:var(--honey);font-size:1.28em}
+.manifest .nextJob.selected{justify-content:center;background:var(--honey);color:#141a21;font-weight:600}
+.manifest .nextJob.selected svg{color:inherit}
+.manifest footer span{margin-left:auto}
+.workshopPanel .routeStamp{margin:1.15em 0 .68em}
+.workshopPanel p{margin-bottom:.85em}
+.workshopPanel .part{padding:.7em .9em;gap:.58em;font-weight:550}
+.workshopPanel .part small{font-weight:400}
+.workshopPanel .part b{margin-left:auto;font-size:.94em;color:var(--honey);font-weight:550}
+.workshopPanel [data-afford=false] b{color:#e7a991}
+.workshopPanel [data-fitted=true] b{color:#78eab8}
+.cabColors{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+.cabColors .part{font-size:.92em}
+.cabColors i{background:linear-gradient(145deg,#ffffff45,transparent 55%),var(--cab);border:1px solid #ffffff50;width:1.43em;height:1.43em;border-radius:50%;flex:none}
+@media(max-width:980px){.manifest footer span{display:none}}
+@media(max-width:1040px){
+ .manifest{width:min(465px,58vw)}
+}
+@media(max-width:730px){
+ #overlay:is(.contracts,.delivery,.upgrades){justify-content:center;padding:12px}
+ .manifest{width:min(100%,450px);font-size:13px;padding:15px}
+ .manifest h1{font-size:2.12em}
+ .manifest .offer{gap:.55em;padding:.97em .67em}
+ .manifest .offer svg:first-child{width:2em;height:2em}
+ .manifest .offer svg:last-child{display:none}
+ .manifest .offer b{font-size:1.04em}
+ .cabColors .part{padding:.55em;min-height:43px}
+}
+@media(pointer:coarse){
+ .manifest footer span{display:none}
+}
+@media(max-height:540px){
+ .manifest{font-size:12px;padding:12px 16px}
+ .manifest header{padding-bottom:.6em}
+ .manifest .routeStamp,.manifest footer{margin-top:.7em}
+ .manifest h1{font-size:2em}
+ .manifest p{margin-bottom:.65em}
+ .manifest .row{padding:.55em .7em}
+ .manifest .offer small{margin-top:.05em}
+ .manifest nav{gap:.38em}
+}

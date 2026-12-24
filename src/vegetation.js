@@ -355,7 +355,7 @@ void main(){
   // one texel uphill. Bound the filter footprint in metres along n for
   // the 110 x 66 m orthographic shadow map. Retain tight soil contacts.
   vec2 slopeXY=(mat3(shadeVP)*n).xy*vec2(55.,33.);
-  vec2 texel=slopeXY*(vec2(110.,105.6)*shadePixel);
+  vec2 texel=slopeXY*vec2(110.,66.)/vec2(textureSize(shadeDepth,0));
   float span=max(abs(dot(texel,vec2(.749,.36))),abs(dot(texel,vec2(-.36,.749))));
   span+=.939*(abs(texel.x)+abs(texel.y));
   float bias=clamp(span-.033-.034*shade,0.,.062)*(1.-.681*dampFoot-.16*growth);

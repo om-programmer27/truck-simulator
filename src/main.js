@@ -1,5 +1,5 @@
 import {selectorMoving,selectorPose} from './shifter.js'
-import {profiles,pixelBudget} from './fidelity.js'
+import {defaultQuality,nextQuality,profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
@@ -14,6 +14,9 @@ import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
 import {wiperLabels} from './truck-systems.js'
 import {Drive,TICK} from './drive.js'
+import {settle} from './freight.js'
+import {loadGarage,finishes} from './garage.js'
+import {readTank,saveTank,inZone,togglePump} from './fuel.js'
 import {lineup,colours,paint} from './motor.js'
 import {clamp,tunnelShade,sections,LENGTH} from './route.js'
 import {Input} from './input.js'
@@ -29,7 +32,7 @@ const loader=document.getElementById('load')
 const saveKey='strada-passo-sera-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:defaultQuality,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
@@ -64,6 +67,7 @@ export class Strada {
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
+    this.state.upgrades=loadGarage()
     this.trial=new Trial()
     this.sectors=new SectorBook(staging)
     this.journey=new Journey(staging)
@@ -107,6 +111,7 @@ export class Strada {
     else this.applyDesign()
     this.applyPrefs()
     this.state.reset()
+    if(!staging)this.state.fuel=readTank()
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
@@ -123,12 +128,17 @@ export class Strada {
     }
     this.ready=true
     this.duo.ready()
+    if(!staging&&!this.menu.page)this.menu.show('contracts')
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
     }
     if(!staging)requestAnimationFrame(this.frame)
-    const checkpoint=()=>this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)
+    const checkpoint=()=>{
+      if(!staging)saveTank(this.state)
+      if(this.state.pair)this.duo.checkpoint()
+      else this.journey.checkpoint(this.state,true)
+    }
     addEventListener('pagehide',checkpoint)
     addEventListener('resize',()=>{this.plan=null;this.quality();game.resize();this.invalidate()})
     document.addEventListener('fullscreenchange',()=>{
@@ -183,9 +193,11 @@ export class Strada {
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
-  restart(distance=0,mode=this.state.mode){
+  restart(distance=0,mode=this.state.mode,job=null){
     this.state.difficulty=this.prefs.difficulty
-    this.state.reset(distance,mode)
+    if(!staging)saveTank(this.state)
+    this.state.reset(distance,mode,job)
+    if(mode==='drive'&&!staging)this.state.fuel=readTank()
     this.journey.begin(this.state)
     this.trial.start(this.state)
     this.sectors.result=null
@@ -202,6 +214,10 @@ export class Strada {
     this.audio.bird=3
     this.menu.close()
     this.applyPrefs()
+    if(job){
+      this.hideHud=this.hud.root.hidden=false
+      this.hud.update(this.state,performance.now(),0)
+    }
   }
   async select(id){
     if(id===this.state.carId||(this.state.competing||this.state.racing)&&this.state.started)return
@@ -214,8 +230,9 @@ export class Strada {
   }
   applyDesign(){
     const id=this.state.carId
-    this.game.car.setPaint(this.prefs.paints[id])
-    this.state.railPaint=paint(this.prefs.paints[id]).toArray()
+    const tint=finishes[this.state.upgrades.paint]?.[1]??this.prefs.paints[id]
+    this.game.car.setPaint(tint)
+    this.state.railPaint=paint(tint).toArray()
     this.game.car.setDesign(this.prefs.designs[id])
   }
   setPaint(){
@@ -325,6 +342,13 @@ export class Strada {
       this.applyPrefs()
       this.audio.cue('tap')
     }
+    if(name==='quality'){
+      p.quality=nextQuality(p.quality)
+      this.quality()
+      this.hud.updatePrefs(p)
+      this.save()
+      this.invalidate()
+    }
     if(name==='hud'){
       this.hideHud=!this.hideHud
       this.hud.root.hidden=this.hideHud
@@ -337,6 +361,12 @@ export class Strada {
         p.gearbox=1
         this.hud.toast('Manual 12-speed engaged',1.6)
       }
+    }
+    if(name==='ignition'){
+      const before=s.engineOn
+      const message=s.toggleIgnition()
+      if(s.engineOn!==before)this.audio.setIgnition(s.engineOn,true)
+      if(message)this.hud.toast(message,1.6)
     }
     if(name==='trailer'){
       const warning=s.toggleTrailer()
@@ -400,12 +430,16 @@ export class Strada {
       this.audio.switchTrack((p.track+1)%tracks.length)
       this.applyPrefs()
     }
-    if(name==='full')this.fullscreen()
+    if(name==='refuel'||name==='full'&&inZone(s)){
+      const warning=togglePump(s)
+      if(warning)this.hud.toast(warning)
+    }else if(name==='full')this.fullscreen()
     this.invalidate()
   }
   event(type,data){
     const {state:s,hud,game:g}=this
     this.audio.cue(type,data)
+    if(type==='fuel')hud.toast(data,3)
     if(type==='blowout')this.input.feedback.blowout()
     if(type==='impact'){
       hud.expire(Infinity)
@@ -423,7 +457,7 @@ export class Strada {
       g.cockpit.repair?.()
       g.truckCockpit?.reset?.()
       g.force=true
-      hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
+      hud.toast(data?.tow?'Towed · 25% emergency fuel':data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
     }
     if(type==='trailer')hud.toast(data?'Trailer coupled \u00b7 Landing gear raised':'Trailer parked \u00b7 Brakes locked',2)
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
@@ -438,6 +472,11 @@ export class Strada {
     }
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
     if(type==='finish'){
+      if(s.contract){
+        settle(s.contract)
+        this.menu.show('delivery')
+        return
+      }
       if(s.pair){this.menu.show('duoFinish');return}
       if(s.racing&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){
         this.record=true;this.prefs.best=s.timing;this.save()
@@ -486,7 +525,7 @@ export class Strada {
     }else if(s.horn)s.setHorn(false)
     if(s.pair)this.duo.tickGate()
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
-    const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
+    const parked=!s.pump&&!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !s.wiperMode&&!s.wiperPhase&&!s.signalLeft&&!s.signalRight&&!s.hazards&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
     const still=!!this.menu.page||parked||this.duo.locked
@@ -514,9 +553,13 @@ export class Strada {
         if(s.wrecked&&s.wreckTime>wreckDuration)s.recover()
       }
       this.journey.checkpoint(s)
+      if(!staging&&s.mode==='drive'&&this.lastFuel!==Math.floor(s.fuel)){
+        this.lastFuel=Math.floor(s.fuel)
+        saveTank(s)
+      }
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||!!s.wiperMode||!!s.wiperPhase||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pump||!!s.pair||!!s.wiperMode||!!s.wiperPhase||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
@@ -525,7 +568,7 @@ export class Strada {
     }else{
       if(!this.menu.page&&this.dirty)this.audio.update(s)
       this.hud.expire(now)
-      if(!this.dirty){
+      if(!this.dirty&&!g.wingsPending){
         if(this.samples<stillSamples(this.menu.page==='photo'?this.menu.orbit:null))g.refine(s,this.samples++)
         return
       }

@@ -13,16 +13,16 @@ if(!modulePath||!stylesPath)throw Error('Missing production files. Run the Vite 
 const css=await readFile('dist/'+stylesPath,'utf8')
 const licence=await readFile('node_modules/three/LICENSE','utf8')+'\nQR Code Generator\n'+await readFile('QR-LICENSE.txt','utf8')
 // The first plate is visible even as the browser parses the offline archive.
-const poster='data:image/webp;base64,'+(await readFile('dist/plates/2.webp')).toString('base64')
-const initial=html.replace(/src="\.?\/plates\/2\.webp"/,'src="'+poster+'"').replace(/<script[^<>]*src="\.\/assets\/[^"]+?\.js"><\/script>/,'')
+const poster='data:image/png;base64,'+(await readFile('dist/loading/truck-1.png')).toString('base64')
+const initial=html.replace(/src="\.?\/loading\/truck-1\.png"/,'src="'+poster+'"').replace(/<script[^<>]*src="\.\/assets\/[^"]+?\.js"><\/script>/,'')
   .replace(/<link[^<>]*href="\.\/assets\/[^"]+?\.css">/,()=>'<style>'+css+'</style>')
   .replace('</body>','').replace('</html>','').trimEnd()
-const kinds={'.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript'}
+const kinds={'.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.js':'text/javascript'}
 const order=[]
-for(const dir of ['plates','models','surface','sound']){
+for(const dir of ['loading','models','surface','sound']){
   for(const name of (await readdir('dist/'+dir)).sort()){
-    if(!/\.(car|bin|webp|png|mp3)$/.test(name))continue
-    order.push(dir+'/'+name)
+    if(!/\.(car|bin|webp|png|mp3|wav)$/.test(name))continue
+    if(dir!=='loading'||name!=='truck-1.png')order.push(dir+'/'+name)
   }
 }
 order.push('Truck.glb',modulePath)
@@ -48,6 +48,7 @@ async function boot(){
   const files=window.__stradaFiles=Object.create(null)
   const screen=document.getElementById('load')
   const label=document.getElementById('loadMessage')
+  files['loading/truck-1.png']=screen.querySelector('.plate').src
   function bytes(s){
     if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s)
     const raw=atob(s)

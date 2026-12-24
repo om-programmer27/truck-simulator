@@ -182,6 +182,12 @@ export class AudioDirector{
     let ac
     try{ac=new Context({latencyHint:'interactive'})}catch{return}
     this.initGraph(ac)
+    this.ignitionClips=['stop','start'].map(async action=>{
+      try{
+        const response=await fetch(asset('./sound/diesel-'+action+'.wav'))
+        if(response.ok)return await ac.decodeAudioData(await response.arrayBuffer())
+      }catch{} // Keep normal idle available if a clip cannot be loaded.
+    })
     this.decks=[0,1].map(()=>{
       const el=document.createElement('audio')
       el.preload=this.prefs.muted||!this.prefs.music?'none':'auto'
@@ -217,7 +223,7 @@ export class AudioDirector{
     body.frequency.value=127
     body.Q.value=.981
     body.connect(this.world)
-    this.engine=bus(ac,body,.81)
+    this.engine=bus(ac,body,this.ignition===false?0:.81)
     const glass=this.glass=ac.createBiquadFilter()
     glass.type='highshelf'
     glass.frequency.value=1270
@@ -383,7 +389,61 @@ export class AudioDirector{
     g.cancelScheduledValues(t)
     move(g,1,t,.096)
   }
+  setIgnition(on,play=false){
+    if(this.ignition===on)return
+    this.ignition=on
+    if(!this.engine)return
+    const ac=this.ac,now=ac.currentTime,motor=this.engine.gain
+    const previous=this.ignitionSound
+    if(previous?.source){
+      previous.level.gain.cancelScheduledValues(now)
+      move(previous.level.gain,0,now,.008)
+      previous.source.stop(now+.04)
+    }
+    const clip=play&&!this.asleep&&!this.prefs.muted&&this.prefs.sfx&&this.ignitionClips?.[Number(on)]
+    this.ignitionSound=null
+    motor.cancelScheduledValues(now)
+    move(motor,on&&!clip ? .81:0,now,.025)
+    if(!clip)return
+    // A second keypress or a restart invalidates a pending decode.
+    const sound=this.ignitionSound={}
+    clip.then(buffer=>{
+      if(this.ignitionSound!==sound)return
+      if(!buffer||this.asleep||this.prefs.muted||!this.prefs.sfx){
+        this.ignitionSound=null
+        if(on)move(motor,.81,ac.currentTime,.03)
+        return
+      }
+      const t=ac.currentTime,source=sound.source=ac.createBufferSource()
+      // Shutdown must remain audible when the delivery card pauses the world.
+      const level=sound.level=bus(ac,on?this.body:this.menu,0)
+      source.buffer=buffer
+      source.connect(level)
+      source.playbackRate.value=.9
+      if(on){
+        level.gain.setValueAtTime(4,t)
+        level.gain.setValueAtTime(4,t+1.25)
+        level.gain.linearRampToValueAtTime(0,t+2.75)
+        motor.setValueAtTime(0,t+1.16)
+        motor.linearRampToValueAtTime(.81,t+2.35)
+      }else{
+        source.playbackRate.setValueAtTime(.9,t)
+        source.playbackRate.linearRampToValueAtTime(.5,t+1.5)
+        level.gain.setValueAtTime(1.8,t)
+        level.gain.setValueAtTime(1.8,t+.42)
+        level.gain.linearRampToValueAtTime(0,t+1.65)
+      }
+      source.onended=()=>{
+        source.disconnect()
+        level.disconnect()
+        if(this.ignitionSound===sound)this.ignitionSound=null
+      }
+      source.start(t,on?.14:0)
+      source.stop(t+(on?2.76:1.66))
+    })
+  }
   update(s){
+    this.setIgnition(s.engineOn!==false)
     if(this.asleep||this.pause)return
     const state=this.sonic
     // The free-drive wreck shot leaves the cabin. Restore the selected

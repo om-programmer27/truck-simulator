@@ -86,8 +86,9 @@ export function stepBrakes(s,dt,front,rear,speedF,speedR,turn,steerCos,useF,useR
   const ride=s.ride,pack=brakeSets[s.carId]
   const [fl,fr,rl,rr]=ride.wheels
   const shareF=frontLeft??leftShare(fl,fr,useF),shareR=rearLeft??leftShare(rl,rr,useR)
-  const forceF=front*s.car.weight*.9*(1-.073*s.abs)
-  const forceR=rear*s.car.weight*.9*(1-.075*s.abs)*(1-s.hand)
+  const mass=s.mass??s.car.weight
+  const forceF=front*mass*.9*(1-.073*s.abs)
+  const forceR=rear*mass*.9*(1-.075*s.abs)*(1-s.hand)
   const deltaR=turn*ride.track*.5,deltaF=deltaR*steerCos
   const speed=abs(speedR)
   const air=ride.ambientC

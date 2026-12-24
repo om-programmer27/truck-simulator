@@ -28,7 +28,7 @@ export class LightRig {
     this.u={...textures,timedRun:U(0),sun:U(V()),keyLight:U(V()),bounce:U(V()),mist:U(V()),
       shadeVP:U(M()), shadeDepth:U(null), shadePixel:U(1/2048), passId:U(0),
       shadeLastVP:U(M()), shadeLast:U(null), shadeHistory:U(0),
-      probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),
+      probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),planarRoad:U(true),
       terrainReach:U(new T.Vector2(930,467)),
       localBiome:U(new T.Vector4()),clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
@@ -128,7 +128,7 @@ float coverageAt(sampler2DShadow atlas,vec3 s){
   float g=max(abs(s.x-.5),abs(s.y-.5));
   if(g>.50||s.z<0.||s.z>=1.)return 1.;
   if(passId>.5)return texture(atlas,s);
-  vec2 t=vec2(shadePixel,shadePixel*1.6);
+  vec2 t=1./vec2(textureSize(atlas,0));
   vec2 o=vec2(.749,.36);
   // Four hardware-filtered comparison taps at the corners of a rotated grid.
   float a=texture(atlas,s+vec3(o*t,0.));
@@ -139,6 +139,7 @@ float coverageAt(sampler2DShadow atlas,vec3 s){
   return mix(a*.25,1.,smoothstep(.405,.50,g));
 }
 float staticShadow(vec3 p){
+  if(shadePixel==0.)return 1.;
   vec3 here=(shadeVP*vec4(p,1.)).xyz*.5+.5;
   float sunlit=coverageAt(shadeDepth,here);
   if(shadeHistory>0.){

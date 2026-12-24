@@ -19,6 +19,27 @@ test('Low and high ranges share the six H-pattern gates',()=>{
   assert.deepEqual([neutral.active,neutral.x,neutral.y],['N',0,0])
 })
 
+test('Cab waits for grip, holds the gear readout and chains shifts during the return',()=>{
+  const s={manual:true,gear:2,time:1}
+  const draw=dt=>{s.time+=dt;return {...selectorPose(s,false,true)}}
+  const initial=draw(0)
+  s.gear=3
+  draw(0)
+  const contact=draw(.18)
+  assert.deepEqual([contact.x,contact.y,contact.display,contact.reach],[initial.x,initial.y,'2L',1])
+  const neutral=draw(.085)
+  assert.deepEqual([neutral.active,neutral.display,neutral.reach],['N','2L',1])
+  const settled=draw(.08)
+  assert.deepEqual([settled.active,settled.display,settled.reach],['3','3L',1])
+  const returning=draw(.08)
+  s.gear=4
+  assert.equal(draw(0).reach,returning.reach)
+  assert.equal(draw(.06).y,-1)
+  assert.equal(draw(.05).reach,1)
+  assert.equal(draw(.16).display,'4L')
+  assert.equal(draw(.22).reach,0)
+})
+
 test('First render partway through a shift reconstructs the departure ratio',()=>{
   const s={gear:7,manual:true,range:1,time:2,shiftFrom:6,shiftLength:.42,shift:.21}
   const p=selectorPose(s,true)

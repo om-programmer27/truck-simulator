@@ -203,6 +203,7 @@ function cruisePlan(s){
     target=min(target,max(0,leadSpeed+(gap-margin)*.536))
     target=min(target,sqrt(max(0,(gap-10)*4.4+leadSpeed**2)))
   }
+  if(s.contract)target=min(target,sqrt(max(0,(LENGTH-s.d-24)*2.45)))
   s.cruiseTarget=target
 }
 export function cruiseControls(s,dt){
@@ -276,7 +277,7 @@ export function updateTraffic(s,dt){
     if(t.active&&abs(t.d-s.d)<570)near.push(t)
     return
   }
-  if(!s.trafficEnabled||s.racing){
+  if(!s.trafficEnabled||s.racing||s.contract&&s.d>LENGTH-80){
     if(s.traffic.length){
       for(const t of s.traffic)t.active=false
       s.traffic.length=0

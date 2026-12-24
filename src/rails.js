@@ -1,4 +1,5 @@
 import {biomeWeights} from './biomes.js'
+import {stationGap} from './route.js'
 import {CHUNK,blend,bridges,tunnels,towns,forests,ranges,creekExtent,clamp,smooth} from './route.js'
 
 // Both the terrain worker and contact solver select the same two metre
@@ -6,6 +7,7 @@ import {CHUNK,blend,bridges,tunnels,towns,forests,ranges,creekExtent,clamp,smoot
 export const STEEL=1,TIMBER=2,STONE=3
 const weights={}
 export function railKind(d,side){
+  if(side>0&&stationGap(d+1)<48)return 0
   if(ranges(d,tunnels,4))return 0
   const bridge=ranges(d,bridges,3),village=ranges(d,towns)
   if(bridge)return STEEL

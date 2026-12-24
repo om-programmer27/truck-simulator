@@ -8,9 +8,9 @@ One continuous mountain road, 9 km (5.6 mi) from Passo delle Aquile to the freig
 
 ## First drive
 
-Open the link above or double-click `play/Strada.html` in the offline edition. A current desktop browser with WebGL 2, graphics acceleration and gzip decompression is recommended. The first launch loads the landscape and compiles shaders. The gallery of nine in-game photographs closes as soon as the first frame is ready.
+Open the link above or double-click `play/Strada.html` in the offline edition. A current desktop browser with WebGL 2, graphics acceleration and gzip decompression is recommended. The first launch loads the landscape and compiles shaders. The gallery of five truck scenes closes as soon as the first frame is ready.
 
-Press **W** to set off. Browser audio starts with an input. Press **Esc** for **Change car**, **Route**, **Photo mode**, **Controls**, **Settings**, **Road race** and **Time trial**. Race and trial rules limit some actions after launch.
+Choose a freight contract or **Free drive**, then press **W** to set off. Browser audio starts with an input. Press **Esc** for **Freight contracts**, **Change car**, **Route**, **Photo mode**, **Controls**, **Settings**, **Road race** and **Time trial**. Race and trial rules limit some actions after launch.
 
 | Key | Action |
 | --- | --- |
@@ -24,12 +24,13 @@ Press **W** to set off. Browser audio starts with an input. Press **Esc** for **
 | R | Recover and repair |
 | T | Stop and uncouple the trailer. Reverse slowly until TRAILER shows COUPLE, then press T to lock the kingpin. |
 | U | Switch between low and high gearbox ranges |
+| J | Toggle the Jake Brake. Lift off the accelerator to engage it at speed. |
 | O or WIP | Cycle Auto, Off, Intermittent, Low and High. Auto changes speed with the rain and finishes the last sweep after three dry seconds. |
 | I or BEAM | Toggle high beams. Switching them off restores the low-beam setting. |
 | Shift + I | Switch low beams between Auto and On. Auto lights the tunnel approach and switches off in daylight. |
 | P | Toggle Autopilot in free drive. Steering, throttle or braking returns control to you. |
 | M / Shift+M / N | Cycle FM stations through OFF / toggle sound / play next soundtrack track |
-| H / F | Toggle instruments / fullscreen |
+| H / F | Toggle instruments / fullscreen. Inside a fuel zone, F starts or stops refueling. |
 | V | Open or close Photo mode |
 | Esc | Pause or go back |
 
@@ -40,6 +41,20 @@ Cycle to the cab with **C** to see the dashboard lever and its moving range swit
 A standard gamepad uses the left stick for steering, triggers for braking and acceleration, the right stick for looking around, the bottom face button for the handbrake and the top face button for the camera. The two bumpers shift gears with Paddles enabled. On a touch screen, drag the steering wheel horizontally while pressing the accelerator with the other thumb. You can slide from the accelerator onto the brake without lifting. **Settings → Touch** switches between thumb steering and two buttons, swaps the pedal side and adjusts steering travel, size and visibility. Landscape orientation leaves more room for the road.
 
 **Photo mode** freezes the simulation. Use C for the chase, three-quarter, nose, driver, passenger, steering-wheel and centre-console cameras. Drag to reframe. Use the wheel or plus and minus to zoom. F changes aperture and G sets the focus target. Press Enter or choose **Save photo** to export a PNG.
+
+### Freight deliveries
+
+Choose the fragile 8,000 kg express load (€1,200), 18,000 kg timber (€2,400) or 30,000 kg turbine (€4,200). For the turbine, accelerate in gears 1–6 and use the Jake Brake during the haul. Watch the integrity bar under the route. Impacts, hard cornering and emergency stops reduce the condition bonus. Recovery keeps your load and its damage.
+
+At Porto Stella, continue past the 9 km line until the HUD asks you to reverse. Hold **S** or the brake pedal to back into Bay 01. When the outline turns green, stop, press **T** or **TRAILER**, then drive into the illuminated Truck Parking space ahead. Stop below 1 km/h and switch off the engine with **Enter** or **ENGINE** to complete the delivery. Use the same control to restart after an early shutdown. The scorecard adds up to 25% of base pay for cargo condition and up to €500 for centring and straightening the trailer. Earnings accumulate in this browser's local storage. **Take next contract** returns to the selection screen for a fresh run from the pass.
+
+### Fuel and upgrades
+
+Solo drives share a fuel tank and the freight wallet in this browser. The tank starts full. Consumption scales with throttle, RPM and attached payload, with the range compressed for the 9 km route. The cab cluster and exterior HUD turn amber below 15%. At zero fuel the truck slows to about 18 km/h. **R** provides a tow and a 25% emergency reserve when empty.
+
+Pull off to the right at **3.466 km** in the forest or **7.000 km** on the coast. Stop inside the green rectangle below 2 km/h, then press **F** or tap the refuel prompt. Diesel costs €1 per started 2% of tank capacity. Press again to stop or drive away. Filling stops automatically when the tank is full or the wallet is empty.
+
+Open **GARAGE** from the contract screen to fill up before departure or buy upgrades. The 420 HP stock engine upgrades to 540 HP (€900) and then 750 HP V8 (€1,800). Heavy-duty air brakes (€700) respond faster and the retarder upgrade (€550) adds downhill braking. Each custom cab color costs €250 once. Switch between owned colors for free. Purchases and fitted paint persist across reloads. Races, time trials and private drives retain their original power and braking settings.
 
 ### Private drive
 
@@ -81,7 +96,9 @@ The route menu lets you revisit locations. A clean time trial starts at the begi
 
 ### Performance
 
-Start with **Settings → Video → Graphics** and enable **Adaptive resolution**. Low and a 30 FPS limit can help on phones. Auto is the default for new players. Adaptive changes the internal shading resolution, shadow resolution and reflection workload during driving. The chosen road and forest distances stay in place. The display is reconstructed across frames. Parked views and photos return to the preset’s full budget. Disabling adaptive resolution holds that preset’s pixel budget while moving and can be much slower.
+Use the top-right graphics button to cycle **Low**, **Medium** and **High**. The game starts on Medium and saves your choice. Low keeps soft contact shadows and wet highlights. Medium and High add mapped shadows and planar road reflections. Cab mirrors alternate each frame, giving each side 30 updates per second at 60 FPS. Exterior views skip both mirrors.
+
+**Settings → Video → Graphics** also offers Auto, X-High and Ultra. Low and a 30 FPS limit can help on phones. Adaptive changes the internal shading resolution, shadow resolution and reflection workload during driving. The chosen road and forest distances stay in place. The display is reconstructed across frames. Parked views and photos return to the preset’s full budget. Disabling adaptive resolution holds that preset’s pixel budget while moving and can be much slower.
 
 On smaller touchscreens, Auto and Low cap the main render at 1.28 and 0.96 megapixels respectively. Supported browsers also load smaller versions of sky, building and distant landscape textures into graphics memory at these two settings. Road markings, signs, dashboard instruments and car textures keep their original detail. The download size stays the same. Switching to Medium or higher restores the larger textures progressively.
 
@@ -153,7 +170,7 @@ The shipped Sites deployment uses the same content with an additional lossless g
 - `art/Verona.blend` contains the three player cars. `art/Lampglass.blend` holds the lamp optics. `art/Cockpits.blend` contains the three interiors. The corresponding Python scripts construct meshes in metres. Blender 5.2 was used to generate them.
 - `src/route.js` defines the road and terrain. A landscape worker streams 80 m packets. `src/renderer.js` coordinates light, road reflections, cabin mirrors and camera views. `src/fidelity.js` defines the six presets.
 - `src/drive.js` advances the simulation. `src/damage-core.js` computes panel deformation. `src/contact-trails.js` follows tyre contact positions. `src/engine.js` connects the real-time synthesizers to the AudioWorklet.
-- `src/instrument-type.js` holds the original vector legends. `src/cockpit-dials.js` draws the working instruments. `public/plates/` contains the owner’s nine Photo mode pictures.
+- `src/instrument-type.js` holds the original vector legends. `src/cockpit-dials.js` draws the working instruments. `public/loading/` contains the five freight scenes rendered by `tools/gallery.mjs`.
 - Regenerate affected terrain tables with `node tools/crinale.mjs`, `node tools/riva.mjs` and `node tools/relief.mjs` after changing the route. Recheck pre-positioned props and bridges.
 - Scripts in `art/` include tool requirements. Some surface and music generators use a separate Python environment with NumPy, Pillow, SciPy, Numba, ModernGL or FFmpeg. They are unnecessary for playing or building from the included assets.
 

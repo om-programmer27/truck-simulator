@@ -20,8 +20,14 @@ test('Manual quality advances optical and geometric distance independently of th
     const c=new SunCache()
     c.resolution=q.shadow
     const plan=c.begin(0,0,q.scale||1,0,true,true)
-    assert.equal(plan.target.width,q.shadow||2048)
-    assert.equal(plan.target.height%2,0)
+    if(q.label==='Low'){
+      assert.equal(plan,null)
+      assert.equal(pixelBudget(1,1,true).mirrorScale,0)
+    }else{
+      if(q.label==='Medium')assert.deepEqual([plan.target.width,plan.target.height],[1024,1024])
+      assert.equal(plan.target.width,q.shadow||2048)
+      assert.equal(plan.target.height%2,0)
+    }
     assert(q.forest+14<q.ahead&&q.stone+28<q.forest)
     assert(q.limbs+2<q.crown*.59-3.7)
     for(const t of c.maps)t.dispose()

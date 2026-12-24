@@ -1,13 +1,13 @@
 import {writeFile,readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {pitch,offsets,hi,lo,total} from '../src/crinale.js'
-import {terrainHeight} from '../src/route.js'
+import {clearBridge,terrainHeight} from '../src/route.js'
 const file=new URL('../public/models/crinale.bin',import.meta.url)
 const data=new Int16Array(total)
 let k=0
 for(let d=lo;d<=hi;d+=pitch){
   for(const x of offsets){
-    const y=terrainHeight(d,x)
+    const y=clearBridge(d,x,terrainHeight(d,x),pitch)
     assert(Number.isFinite(y)&&Math.abs(y)<1000)
     data[k++]=Math.round(32*y)
   }

@@ -1,6 +1,10 @@
 import {AUTO,wiperLabels} from './truck-systems.js'
 import {gearLabel,selectorPose} from './shifter.js'
 import {canCouple} from './trailer.js'
+import {cash,bay,requirement,tractorZone,tractorInside} from './freight.js'
+import {canFuel,inZone} from './fuel.js'
+import {fuelSites} from './route.js'
+import {nextQuality,qualityNames} from './fidelity.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -14,6 +18,59 @@ export {dial}
 const $=id=>document.getElementById(id)
 const text=(el,v)=>{if(el.textContent!==v)el.textContent=v}
 const attribute=(el,key,v)=>{if(el.getAttribute(key)!==v)el.setAttribute(key,v)}
+
+function readyToRelease(c){
+  return !!c&&c.aligned&&c.reverse>=bay.minReverse&&!requirement(c)
+}
+
+function guidance(s,c){
+  if(!s.trailer.attached){
+    const d=tractorZone.d-s.d
+    const cue=tractorInside(s)?Math.hypot(s.vel,s.sideVel)*3.6>=1?'Stop here':'Enter / ENGINE':
+      !s.engineOn?'Enter to restart':Math.abs(d)<1.7?'Centre the tractor':(d>0?'Forward ':'Reverse ')+Math.abs(d).toFixed(1)+' m'
+    return 'Park tractor in Truck Parking & turn off engine\n'+cue
+  }
+  const missing=requirement(c)
+  if(s.d<bay.approach)return missing
+  if(c.aligned&&c.reverse>=bay.minReverse){
+    if(missing)return missing
+    return Math.hypot(s.vel,s.sideVel)>.45?'Aligned · Release brake to stop':'Aligned · T / TRAILER to uncouple'
+  }
+  if(c.longitudinal>1.1)return 'Hold S / brake to reverse · '+c.longitudinal.toFixed(1)+' m'
+  if(c.reverse<bay.minReverse)return 'Pass bay 01 · '+(3-c.longitudinal).toFixed(1)+' m forward'
+  return Math.abs(c.lateral)>.25?'Move trailer '+(c.lateral>0?'left':'right')+' · '+Math.abs(c.lateral).toFixed(1)+' m':'Straighten the trailer'
+}
+
+function cargoHUD(s){
+  const c=s.contract,box=$('cargo')
+  box.hidden=!c
+  if(!c)return
+  const pct=Math.round(c.integrity)+'%'
+  text($('cargoPct'),pct)
+  text($('cargoPay'),cash(c.job.base))
+  $('cargoFill').style.transform='scaleX('+(c.integrity/100).toFixed(4)+')'
+  box.classList.toggle('damaged',c.integrity<75)
+  box.classList.toggle('aligned',s.trailer.attached?readyToRelease(c):tractorInside(s))
+  text($('bayGuide'),guidance(s,c))
+}
+
+function fuelHUD(s,exterior){
+  const meter=$('diesel'),button=$('pumpAction')
+  meter.hidden=!exterior||s.mode!=='drive'
+  if(!meter.hidden){
+    meter.classList.toggle('reserve',s.fuel<15)
+    text($('fuelValue'),s.fuel===0?'LIMP · R to tow':(s.fuel<15?'LOW · ':'')+Math.ceil(s.fuel)+'%')
+    $('fuelBar').style.transform='scaleX('+(s.fuel/100).toFixed(3)+')'
+  }
+  const inside=inZone(s)
+  const ahead=fuelSites.find(d=>d>s.d+7&&d-s.d<240)
+  button.hidden=s.mode!=='drive'||(!inside&&!ahead)
+  if(button.hidden)return
+  button.disabled=!canFuel(s)||s.fuel>=100
+  text(button,!inside?'Diesel ↗  '+Math.ceil(ahead-s.d)+' m':!canFuel(s)?'Stop to refuel':
+    s.pump?'F · Stop pump   '+Math.ceil(s.fuel)+'%   −€'+s.pump.paid:
+    s.fuel>=100?'Tank full':'F · Refuel   €1 per 2%')
+}
 
 export function lengthLabel(m,imperial=false){
   const n=Math.max(0,m)
@@ -105,9 +162,17 @@ export class HUD{
           <div class="objectiveTitle"><span id="place"></span><span class="trackRule"><i id="progress"></i></span></div>
           <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain"></span></div>
           <div id="partner" hidden></div>
+          <aside id="cargo" hidden>
+            <div>Cargo integrity <b id="cargoPct"></b><strong id="cargoPay" title="Base pay"></strong></div>
+            <div class="cargoTrack"><i id="cargoFill"></i></div>
+            <div id="bayGuide"></div>
+          </aside>
+          <div id="diesel" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 21h15M5 21V4h9v17M5 11h9m0 2h3v4a2 2 0 0 0 4 0V9l-4-4"/></svg>
+            <span><i id="fuelBar"></i></span><b id="fuelValue"></b></div>
           <div class="now" id="now" role="status"></div>
         </div>
       </div>
+      <button id="pumpAction" data-do="refuel" aria-keyshortcuts="F" hidden></button>
       <div class="corner">
         <aside id="timer" hidden>
           <span id="discipline">Time trial</span><strong id="chrono">00:00.000</strong>
@@ -119,6 +184,7 @@ export class HUD{
           <button id="radio" data-do="radio" title="Next radio station · M" aria-label="Radio off. Next station (M)">
             <b>FM OFF</b><span></span><em aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></em>
           </button>
+          <button data-do="quality" id="quality"></button>
           <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · Shift+M"></button>
           <i></i>
           <button data-do="pause" aria-label="Pause" title="Pause · Escape">`+icon('pause',18)+`</button>
@@ -143,6 +209,7 @@ export class HUD{
         <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
         <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
         <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
+        <button class="truckBtn" id="indEngine" data-do="ignition" title="Toggle engine (Enter)" aria-keyshortcuts="Enter"><b>ENGINE</b><span>ON</span></button>
         <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
         <button class="truckBtn" id="indBeam" data-do="highBeam" title="High beams (I) / Low beams on or auto (Shift+I)"><b>BEAM</b><span>OFF</span></button>
         <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
@@ -175,6 +242,10 @@ export class HUD{
     for(let i=0;i<bars.length;i++)bars[i].style.transform='scaleY('+Math.max(.1,radio.bars[i])+')'
   }
   updatePrefs(p){
+    const quality=$('quality')
+    quality.textContent=qualityNames[p.quality]
+    quality.title='Graphics · '+quality.textContent+'. Switch to '+qualityNames[nextQuality(p.quality)]
+    quality.setAttribute('aria-label',quality.title)
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
     $('units').textContent=p.imperial?'mph':'km/h'
@@ -204,6 +275,8 @@ export class HUD{
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
   update(s,now,fps,exterior=this.dialVisible){
+    cargoHUD(s)
+    fuelHUD(s,exterior)
     drawGearbox(s,exterior)
     const section=stageAt(s.d)
     const dest=LENGTH
@@ -285,10 +358,15 @@ export class HUD{
       $('airGauge').classList.toggle('crit',psi<65)
     }
     // Interactive Truck Dashboard Indicators
+    const engine=$('indEngine')
+    engine.classList.toggle('lit-amber',!s.engineOn)
+    engine.classList.toggle('lit-sig',!!s.contract&&!s.trailer.attached&&tractorInside(s))
+    attribute(engine,'aria-pressed',String(s.engineOn))
+    text(engine.lastElementChild,s.engineOn?'ON':'OFF')
     const trailer=$('indTrailer')
     const coupled=s.trailer?.attached??true,ready=canCouple(s)
     trailer.classList.toggle('lit-amber',!coupled&&!ready)
-    trailer.classList.toggle('lit-sig',ready)
+    trailer.classList.toggle('lit-sig',ready||coupled&&readyToRelease(s.contract))
     trailer.setAttribute('aria-pressed',String(coupled))
     text(trailer.lastElementChild,coupled?'COUPLED':ready?'COUPLE':'PARKED')
     const pilot=$('indPilot')

@@ -14,7 +14,7 @@ const base=pathToFileURL(resolve('dist/index.html')).href
 await writeFile(path,html.replaceAll(' crossorigin','').replace('<head>','<head><base href="'+base+'">').replace(/<script[^<>]*src="[^"]+?\.js"><\/script>/,'')
   .replace('</body>','<script>'+main.replace('queue(reduced?6300:4380)','queue(900000)').replace('3880','900000').replace('  let front=','  window.next=advance;let front=')+
   '\nconst frame=document.getElementById("load");frame.style.setProperty("--loaded",".67");window.done=showPlates(frame);window.places=plates</script></body>'))
-const b=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio']})
+const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true,args:['--disable-gpu','--mute-audio']})
 try{
   const p=await b.newPage({viewport:{width:1440,height:900}})
   const errors=[]
@@ -25,10 +25,13 @@ try{
   await p.evaluate(()=>document.querySelector('.plate.visible').decode())
   await snap('grid')
   const ids=new Set()
-  for(let k=0;k<9;k++){
+  for(let k=0;k<5;k++){
     const a=await p.evaluate(()=>{const img=document.querySelector('.plate.visible');return [img.naturalWidth,img.naturalHeight,img.src.split('/').pop()]})
     assert(a[0]>=1920&&a[1]>=1080)
+    assert.equal(a[2],'truck-'+(k+1)+'.png')
+    assert(await p.evaluate(k=>document.getElementById('plateName').textContent===places[k][1]&&document.getElementById('platePlace').textContent===places[k][2],k))
     ids.add(a[2])
+    await snap('slide-'+k)
     if(k===1)await snap('detail')
     if(k===2){
       await p.setViewportSize({width:390,height:844})
@@ -39,10 +42,9 @@ try{
     }
     await p.evaluate(async()=>{await window.next();await new Promise(r=>requestAnimationFrame(r));for(const animation of document.getAnimations())animation.finish()})
   }
-  assert.equal(ids.size,9)
+  assert.equal(ids.size,5)
   await p.evaluate(()=>window.done())
-  await p.goto(pathToFileURL(resolve('brand/index.html')).href)
-  await snap('lettering')
+  assert.equal(await p.title(),'Truck simulater \u2014 HEAVY HAUL EDITION')
   assert.deepEqual(errors,[])
-  console.log('All 9 photographs, the captions, desktop and handheld loading layouts are ready.')
+  console.log('All 5 truck scenes, the captions, desktop and handheld loading layouts are ready.')
 }finally{await b.close()}

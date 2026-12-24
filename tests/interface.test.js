@@ -147,8 +147,81 @@ test('Gearbox overlay follows the rendered camera, including a temporary rear vi
   assert(box.hidden)
 })
 
-test('Cab lever, splitter and focus point follow manual shifts and automatic direction',()=>{
+test('Volvo gloves share the rim through both locks and regrip a moving wheel after shifting',()=>{
   const cab=createTruckCockpit(u,[]),cam=new PerspectiveCamera(70,4/3)
+  const car=Object.assign(new Group(),{shell:new Group()})
+  const wheel=cab.root.getObjectByName('Four-spoke wheel').parent
+  const left=cab.root.getObjectByName('Left glove'),right=cab.root.getObjectByName('Right glove')
+  const s=new Drive()
+  Object.assign(s,{manual:true,gear:2,time:1})
+  function draw(lock,dt){
+    s.steer=lock*s.steeringLock
+    s.time+=dt
+    cab.update(s,cam,car)
+    assert.ok(Math.abs(wheel.rotation.z+Math.max(-1,Math.min(lock,1))*2.5*Math.PI)<1e-10)
+  }
+  function grip(hand,x){
+    assert.ok(hand.parent===wheel)
+    assert.deepEqual(hand.position.toArray(),[x,0,0])
+    assert.deepEqual(hand.quaternion.toArray(),[0,0,0,1])
+  }
+  for(let i=-51;i<=51;i++){
+    draw(i/50,.016)
+    grip(left,-.242)
+    grip(right,.242)
+  }
+  s.gear=3
+  s.shift=s.shiftLength=.28
+  draw(1,.01)
+  s.shift=.08
+  draw(.5,.2)
+  grip(left,-.242)
+  assert.ok(right.parent!==wheel)
+  s.shift=0
+  draw(-.75,.32)
+  const before=right.getWorldPosition(right.position.clone())
+  draw(-.75,.011)
+  grip(right,.242)
+  assert.ok(before.distanceTo(right.getWorldPosition(right.position.clone()))<.015)
+  cab.hands=false
+  draw(-1,.1)
+  assert.ok(!left.visible&&!right.visible)
+})
+
+test('Glove grips before lever motion, follows the knob and bends the elbow',()=>{
+  const cab=createTruckCockpit(u,[]),cam=new PerspectiveCamera(70,4/3)
+  const car=Object.assign(new Group(),{shell:new Group()})
+  const s=new Drive()
+  const glove=cab.root.getObjectByName('Right glove')
+  const upper=cab.root.getObjectByName('Right upper arm')
+  const lever=cab.root.getObjectByName('I-Shift lever')
+  const sleeve=cab.root.getObjectsByProperty('name','Jacket sleeve')[1]
+  Object.assign(s,{manual:true,gear:2,time:1})
+  cab.update(s,cam,car)
+  const initial=upper.quaternion.clone(),rest=cab.selector.clone()
+  s.gear=3
+  s.shiftLength=.28
+  for(let ms=0;ms<=540;ms+=5){
+    s.time=1+ms/1000
+    s.shift=Math.max(0,s.shiftLength-ms/1000)
+    cab.update(s,cam,car)
+    const elbow=upper.position.clone().set(0,.35,0).applyQuaternion(upper.quaternion).add(upper.position)
+    assert.ok(elbow.distanceTo(sleeve.position)<1e-6)
+    assert.equal(sleeve.scale.y,.305)
+    if(ms<=190)assert.ok(rest.distanceTo(cab.selector)<1e-6)
+    if(ms>=170&&ms<=360){
+      const grip=glove.position.clone().sub(cab.selector).applyQuaternion(glove.quaternion.clone().invert())
+      assert.ok(grip.distanceTo(rest.clone().set(-.016,.042,-.023))<1e-6)
+      assert.ok(upper.quaternion.angleTo(initial)>.1)
+    }
+    if(ms>=340)assert.ok(Math.abs(lever.rotation.x+.36)<1e-6)
+  }
+  assert.equal(glove.parent.name,'steeringWheel')
+})
+
+test('Cab lever, splitter and focus point follow transmission timing with gloves hidden',()=>{
+  const cab=createTruckCockpit(u,[]),cam=new PerspectiveCamera(70,4/3)
+  cab.hands=false
   const car=Object.assign(new Group(),{shell:new Group()})
   const arm=cab.root.getObjectByName('I-Shift lever')
   const thumb=arm.getObjectByName('High / low thumb switch')
@@ -335,11 +408,22 @@ test('Menus restore selection and keep controller settings, paint, units and vie
   assert.deepEqual(restored.prefs,a.prefs)
   uniqueIds()
 })
+test('The HUD cycles the three driving presets and saves the choice',()=>{
+  const a=app()
+  assert.equal(by('quality').textContent,'Medium')
+  for(const index of [3,1,2]){
+    by('quality').click()
+    assert.equal(a.game.view,profiles[index])
+    assert.equal(by('quality').textContent,profiles[index].label)
+    assert.equal(JSON.parse(saved.get('strada-passo-sera-1')).quality,index)
+  }
+})
 test('Settings apply and persist every draw distance and return to automatic resolution',async()=>{
   const a=app(),m=a.menu,g=a.game
   key('Escape')
   await m.act('settings')
-  for(const view of [...profiles.slice(1),profiles[0]]){
+  const start=a.prefs.quality+1
+  for(const view of [...profiles.slice(start),...profiles.slice(0,start)]){
     await m.act('set-quality')
     assert.equal(g.view,view)
     assert.equal(g.nature.view,view)
@@ -355,7 +439,7 @@ test('Adaptive Ultra keeps the long view in motion and returns to a full sample 
   assert.equal(a.prefs.dynamic,true)
   key('Escape')
   await m.act('settings')
-  await m.act('set-quality',-1)
+  await m.act('set-quality',-1-a.prefs.quality)
   const ultra=profiles.at(-1)
   assert.equal(g.view,ultra)
   assert.equal(g.scale,ultra.scale)

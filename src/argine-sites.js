@@ -4,6 +4,7 @@
 import {Vector3,Matrix4} from 'three'
 import {CHUNK,blend,bridges,towns,tunnels,forests,drift,creekWidth,creekHead,creekExtent,random,noise,ranges,heading} from './route.js'
 import {signPocket} from './sign-sites.js'
+import {stationGap} from './route.js'
 import {cascadeClearing} from './falls-site.js'
 
 const {cos,sin,abs,min,max}=Math
@@ -11,6 +12,7 @@ const {cos,sin,abs,min,max}=Math
 // are verified against every exported Blender vertex.
 export const envelopes=[[.759,.659,.769],[.596,.646,.824],[.686,.425,.932]]
 function openBank(d,side){
+  if(side>0&&stationGap(d)<50)return false
   if(ranges(d,bridges,28)||ranges(d,tunnels,9)||ranges(d,towns,7.5))return false
   if(d>708&&d<2378)return false
   if(side<0)return !(d>8657&&d<8890||d>8878&&d<9135)

@@ -82,6 +82,7 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
 }`
 const roadFrag=/*glsl*/`
 uniform sampler2D chip,weather,mirrorMap;
+uniform bool planarRoad;
 // The hitch is independent of the tractor, even after uncoupling.
 // Work in metres on the road so contact softness survives resolution changes.
 uniform vec4 trailerFrame;
@@ -246,7 +247,7 @@ void main(){
     }
   }
   vec2 bump=(rock.rg-.5)*.87+(grit.rg-.5)*.36+(top.br-.5)*.21;
-  if(rain>.025&&inside<.88&&dist<24.&&puddle>.02){
+  if(planarRoad&&rain>.025&&inside<.88&&dist<24.&&puddle>.02){
     vec2 pulses=rings(uv*1.911,clock*2.37)+rings(uv*2.746-.318,clock*3.13)*.759;
     float strength=rain*puddle*(1.-inside)*(1.-smoothstep(6.,24.,dist));
     bump+=pulses*strength*.783;
@@ -255,29 +256,34 @@ void main(){
   vec3 nr=normalize(norm+vec3(bump.x,0.,bump.y)*(.273-.208*puddle));
   vec3 halfWay=normalize(v+sun);
   float nH=sat(dot(nr,halfWay));
-  float fres=pow(1.-sat(dot(norm,v)),3.16);
-  vec4 clip=mirrorVP*vec4(P,1.);
-  vec2 uvRefl=clip.xy/clip.w*.5+.5;
-  // Measure the clean footprint. Derivatives of noisy normals otherwise
-  // select abrupt, very coarse mip levels within a single glassy puddle.
-  vec2 texels=uvRefl*vec2(textureSize(mirrorMap,0));
-  vec2 du=dFdx(texels),dv=dFdy(texels);
-  float footprint=.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));
-  float lod=min(3.,footprint)+.29+rough*2.33;
-  float distortion=mix(.061,.007,puddle)*(.4+.6*(1.-smoothstep(6.,150.,dist)));
-  vec2 ripples=(top.rb-.5)*.0035+(grit.rg-.5)*.0011;
-  uvRefl+=(bump*distortion+ripples*puddle)*vec2(.694,1.278);
-  vec3 env=textureLod(mirrorMap,clamp(uvRefl,.002,.998),lod).rgb;
-  float valid=smoothstep(0.,.04,min(min(uvRefl.x,uvRefl.y),min(1.-uvRefl.x,1.-uvRefl.y)));
-  float reflectivity=(.033+fres*.316)*moisture+(.31+.36*fres)*puddle+.036*fres;
-  reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,damp);
-  reflectivity*=valid*(1.-.61*shoulder)*(1.-smoothstep(75.,201.,dist));
   vec3 c=base*(amb+sunColor*shadow+artificial*.84)*occlusion;
-  c=mix(c,env,reflectivity);
-  float spec=.107*pow(nH,53.)+moisture*.287*pow(nH,284.)+puddle*1.91*pow(nH,1441.);
-  float quartz=smoothstep(.601,.891,rock.b+.204*grit.b-.163*wear);
-  float sparkle=pow(nH,114.)*quartz*(1.-.86*puddle);
-  c+=keyLight*(spec+.267*sparkle)*shading;
+  if(planarRoad){
+    float fres=pow(1.-sat(dot(norm,v)),3.16);
+    vec4 clip=mirrorVP*vec4(P,1.);
+    vec2 uvRefl=clip.xy/clip.w*.5+.5;
+    // Measure the clean footprint. Derivatives of noisy normals otherwise
+    // select abrupt, very coarse mip levels within a single glassy puddle.
+    vec2 texels=uvRefl*vec2(textureSize(mirrorMap,0));
+    vec2 du=dFdx(texels),dv=dFdy(texels);
+    float footprint=.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));
+    float lod=min(3.,footprint)+.29+rough*2.33;
+    float distortion=mix(.061,.007,puddle)*(.4+.6*(1.-smoothstep(6.,150.,dist)));
+    vec2 ripples=(top.rb-.5)*.0035+(grit.rg-.5)*.0011;
+    uvRefl+=(bump*distortion+ripples*puddle)*vec2(.694,1.278);
+    vec3 env=textureLod(mirrorMap,clamp(uvRefl,.002,.998),lod).rgb;
+    float valid=smoothstep(0.,.04,min(min(uvRefl.x,uvRefl.y),min(1.-uvRefl.x,1.-uvRefl.y)));
+    float reflectivity=(.033+fres*.316)*moisture+(.31+.36*fres)*puddle+.036*fres;
+    reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,damp);
+    reflectivity*=valid*(1.-.61*shoulder)*(1.-smoothstep(75.,201.,dist));
+    c=mix(c,env,reflectivity);
+    float spec=.107*pow(nH,53.)+moisture*.287*pow(nH,284.)+puddle*1.91*pow(nH,1441.);
+    float quartz=smoothstep(.601,.891,rock.b+.204*grit.b-.163*wear);
+    float sparkle=pow(nH,114.)*quartz*(1.-.86*puddle);
+    c+=keyLight*(spec+.267*sparkle)*shading;
+  }else{
+    // A single broad sun highlight keeps wet asphalt legible without a planar pass.
+    c+=keyLight*shading*pow(nH,96.)*(.107+.29*moisture+.44*puddle);
+  }
   if(inside>.01){
     // Reflected area lights stretch across damp, banked concrete.
     vec3 R=reflect(-v,nr);

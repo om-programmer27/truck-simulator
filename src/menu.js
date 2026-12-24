@@ -3,6 +3,10 @@ import {qualityNames} from './fidelity.js'
 import {difficultyNames} from './race.js'
 import {raceTable,raceResult} from './classification.js'
 import {icon,brand} from './icons.js'
+import {jobs} from './freight.js'
+import {freightPanel,garagePanel} from './freight-panel.js'
+import {buy,finishes as cabPaint} from './garage.js'
+import {depotFill} from './fuel.js'
 import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture} from './orbit.js'
@@ -149,6 +153,8 @@ export class Menu {
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
     }else if(page==='garage'||page==='workshop'){
       if(!this.orbit?.garage)this.orbit={azimuth:.75,pitch:.19,radius:11.6,height:1.7,fov:39,shift:.19,garage:true}
+    }else if(page==='contracts'||page==='delivery'||page==='upgrades'){
+      this.orbit={azimuth:2.51,pitch:.18,radius:15.8,height:1.62,fov:39,shift:.2,finish:true}
     }else if(page==='finish'){
       this.orbit={azimuth:-.42,pitch:.17,radius:10.6,height:1.9,fov:44,shift:.18,finish:true}
     }else this.orbit={azimuth:.14,pitch:.22,radius:10.8,height:1.85,fov:43,shift:.19}
@@ -161,6 +167,8 @@ export class Menu {
   }
   back(){
     if(!this.page)return
+    if(this.page==='delivery'){this.show('contracts');return}
+    if(this.page==='contracts'&&!this.history.length)return
     if(this.page==='lobby')this.app.duo.closeWaiting()
     if(this.page==='duoFinish'){this.app.duo.disconnect();return}
     if(this.history.length){
@@ -195,6 +203,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
+        (event?'':row('contracts','Freight contracts','road'))+
         (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
@@ -243,8 +252,8 @@ export class Menu {
     if(this.page==='garage'){
       const paint=p.paints[s.carId]
       body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
-       stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
-       '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
+       stats([['Power',s.horsepower+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
+       '<div class="kicker">'+(cabPaint[s.upgrades?.paint]?.[0]??colours[paint][0])+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
        lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
        row('workshop','Customise','tune',icon('arrow',15))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
@@ -322,7 +331,11 @@ export class Menu {
         row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
       footer=hints(['select','Select','Enter'])
     }
-    if(this.page==='photo'){
+    if(this.page==='upgrades'){
+      this.root.innerHTML=garagePanel(s.upgrades,this.shopNotice,this.history.length===1?s.fuel:null)
+    }else if(this.page==='contracts'||this.page==='delivery'){
+      this.root.innerHTML=freightPanel(this.page==='delivery'?s.contract:null,!!this.history.length)
+    }else if(this.page==='photo'){
       const seated=!!this.orbit.seat
       const title=photoLabels[this.photoIndex]+(seated?' · Drag to look around':' · Drag to orbit')
       const focus=seated?cabinFocus:focusLabels
@@ -426,6 +439,37 @@ export class Menu {
       app.action(name==='repairDrive'?'recover':'pilot')
       return
     }
+    if(name==='contracts'){
+      if(this.page==='pause')this.go('contracts')
+      else{this.history=[];this.show('contracts')}
+      return
+    }
+    if(name==='upgrades'&&this.page==='contracts'){
+      this.shopNotice=''
+      this.go('upgrades')
+      return
+    }
+    if(name==='topUp'&&this.page==='upgrades'&&this.history.length===1){
+      this.shopNotice=depotFill(s)
+      this.build()
+      return
+    }
+    if(name.startsWith('fit-')&&this.page==='upgrades'){
+      const error=buy(s.upgrades,name.slice(4))
+      this.shopNotice=error||'Fitted and saved for solo drives.'
+      if(!error){
+        app.applyDesign()
+        app.invalidate()
+        app.audio.cue('confirm')
+      }
+      this.build()
+      return
+    }
+    if(name.startsWith('haul-')&&this.page==='contracts'){
+      const job=jobs[Number(name.slice(5))]
+      if(job)app.restart(0,'drive',job)
+      return
+    }
     if(name==='back'||name==='resume'){
       app.audio.cue('back')
       if(name==='back')this.back()
@@ -482,6 +526,7 @@ export class Menu {
       return
     }
     if(name==='factory'||name==='repaint'||name.startsWith('order-')){
+      if(s.upgrades.paint>=0&&!name.startsWith('order-'))buy(s.upgrades,'factory')
       const id=s.carId
       if(name==='factory'){
         p.designs[id]=designFor()
@@ -495,6 +540,7 @@ export class Menu {
       app.setPaint();this.build();return
     }
     if(name.startsWith('paint-')){
+      if(s.upgrades.paint>=0)buy(s.upgrades,'factory')
       p.paints[s.carId]=Number(name.slice(6))
       app.setPaint();this.build();return
     }
@@ -514,7 +560,11 @@ export class Menu {
     if(name==='trialNow'){app.restart(0,'trial');return}
     if(name==='freeNow'){app.restart(0,'drive');return}
     if(name==='endTrialNow'){s.mode='drive';app.trial.start(s);s.valid=false;s.penalty=0;app.applyPrefs();this.close();return}
-    if(name==='restartNow'){app.restart();return}
+    if(name==='restartNow'){
+      if(s.contract){this.history=[];this.show('contracts')}
+      else app.restart()
+      return
+    }
     if(name==='bookmarkNow'){
       const d=app.journey.option(s)
       if(d)app.restart(d,'drive')

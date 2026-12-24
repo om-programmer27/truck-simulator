@@ -4,6 +4,24 @@ import * as T from 'three'
 import {LightRig} from '../src/light.js'
 import {SunCache,sizeForLight} from '../src/sun-cache.js'
 
+test('Low cancels a partial atlas and keeps a valid comparison sampler until shadows return',()=>{
+  const cache=new SunCache(),u=new LightRig({}).u
+  cache.resolution=2304
+  cache.begin(0,0,1,0,true,false).complete(u)
+  assert(!cache.begin(21,0,1,1,false,false).complete(u))
+  cache.resolution=0
+  assert.equal(cache.begin(21,0,1,2,true,false),null)
+  cache.advance(u,21,2,false)
+  assert.equal(u.shadePixel.value,0)
+  assert.equal(u.shadeDepth.value.compareFunction,T.LessEqualCompare)
+  assert.equal(u.shadeLast.value,u.shadeDepth.value)
+  assert(cache.maps.every(map=>map.width===2))
+  cache.resolution=1024
+  assert(cache.begin(21,21,1,3,true,false).complete(u))
+  assert.equal(u.shadePixel.value,1/1024)
+  assert.equal(u.shadeHistory.value,0)
+})
+
 test('Shadow coverage is continuous across the refresh and only complete maps enter lighting',()=>{
   const rig=new LightRig({}),u=rig.u
   let completed=0,partial=0,skipped=0,last=-Infinity,lastTime=-1

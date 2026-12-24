@@ -12,7 +12,11 @@ const file=process.env.CANDIDATE?'temp/candidate/Strada.html':'play/Strada.html'
 const html=await readFile(file,'utf8')
 const metadata=await stat(file)
 const scan=/<script type="application\/octet-stream" data-file="([^"]+)" data-type="([^"]+)"( data-gzip)?>/g
-const ordered=new Set()
+const poster=html.match(/<img class="plate visible"[^>]*src="(data:image\/png;base64,[^"]+)"/)?.[1]
+assert(poster)
+const posterKey='loading/truck-1.png'
+assert.equal(digest(Buffer.from(poster.split(',')[1],'base64')),digest(await readFile('dist/'+posterKey)))
+const ordered=new Set([posterKey])
 const nodes=[]
 let match
 while((match=scan.exec(html))){
@@ -21,7 +25,7 @@ while((match=scan.exec(html))){
   ordered.add(name)
   const start=match.index+tag.length,end=html.indexOf('</script>',start)
   assert(end>start&&((end-start)%4===0),'base64 length '+name)
-  assert.equal(!!zipped,/\.(bin|car|js)$/.test(name))
+  assert.equal(!!zipped,/\.(bin|car|js|glb)$/.test(name))
   const node={
     textContent:html.slice(start,end),
     dataset:{file:name,type:mime},
@@ -47,7 +51,7 @@ assert(html.includes('<style>'+await readFile('dist/'+style,'utf8')+'</style>'))
 assert(!/@import|url\(\s*['"]?https?:/.test(await readFile('dist/'+style,'utf8')))
 let entry,progress=0
 const label={textContent:''}
-const screen={style:{setProperty(key,x){assert.equal(key,'--loaded');assert(x>progress&&x<=.211);progress=x}}}
+const screen={querySelector(s){assert.equal(s,'.plate');return {src:poster}},style:{setProperty(key,x){assert.equal(key,'--loaded');assert(x>progress&&x<=.211);progress=x}}}
 const document={
   querySelectorAll(s){assert.equal(s,'script[data-file]');return nodes},
   getElementById(id){assert(['load','loadMessage'].includes(id));return id==='load'?screen:label}
@@ -63,6 +67,7 @@ assert(progress>.209)
 assert(nodes.every(v=>v.removed&&v.textContent===''))
 const registry=win.__stradaFiles
 assert.equal(entry,registry[js])
+assert.equal(registry[posterKey],poster)
 assert.equal(Object.keys(registry).length,ordered.size)
 globalThis.__stradaFiles=registry
 let total=0

@@ -64,7 +64,8 @@ async function verify(){
         A.fromBufferAttribute(packedNormal,k)
         assert(Math.abs(A.length()-127)<1.02)
         const code=packedNormal.getW(k)
-        if(code===8+i)plaque=true
+        // The four retained spans still address the original enamel atlas.
+        if(code===8+[6,5,9,10][i])plaque=true
         test(p.add(mesh.position),true)
       }
       tri+=idx.length/3

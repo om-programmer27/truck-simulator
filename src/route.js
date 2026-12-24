@@ -7,8 +7,19 @@ export const STAGE=ZONE, LENGTH=STAGE*biomes.length, CHUNK=80, PAVE=4.25, RAIL=4
 const places=['Passo delle Aquile','Bosco Verde','Val di Rocca','Costa d’Oro']
 export const sections=biomes.map(({start,name},i)=>({start,name:places[i],label:name}))
 export const finishName='Porto Stella'
+// Straight approaches between the forest switchbacks and above the coast.
+export const fuelSites=[3466,7000]
+export const stationGap=d=>Math.min(Math.abs(fuelSites[0]-d),Math.abs(fuelSites[1]-d))
+export const forecourt=d=>smooth(48,20,stationGap(d))
+export const rightKerb=d=>PAVE+.135+5*forecourt(d)
+export const pumpAt=(d,l)=>stationGap(d)<=7&&Math.abs(l-6.9)<=2.1
 export const tunnels=[[312,720],[2856,3016],[5800,5944],[7960,8152]]
 export const bridges=[[1832,2144],[5104,5456],[7520,7704],[8592,8792]]
+// The four retained surveys in bridges.bin use layouts 6, 5, 9 and 10
+// from art/bridges.py. The tapered footways extend past both span joints.
+export const bridgeApproach=24
+export const deckWidths=[6.39,6.63,6.76,7.83]
+export const deckMargins=[.31,.427,.427,.954]
 export const towns=[[6112,6320],[8232,8472]]
 export const creeks=[[3240,4160]]
 export const forests=[[190,278],[802,1020],[2152,2800],[3040,4504],[4672,4856],[5504,5672],[6448,6656],[7064,7304]]
@@ -182,6 +193,20 @@ function ridge(d,l,y){
   }
   return y
 }
+// Work in banked spline coordinates, including the crown. Carry the cap
+// through the next lateral grid column and one extra row at each end so
+// the chords of the coarser reflection and skyline meshes also clear.
+export function clearBridge(d,l,y,rowPitch=2){
+  const x=Math.abs(l)
+  if(x>=16.58)return y
+  const end=bridgeApproach+rowPitch
+  const span=ranges(d,bridges,end+6)
+  if(!span)return y
+  const gap=Math.max(span[0]-d,d-span[1])
+  const weight=smooth(end+6,end,gap)*smooth(16.58,11.02,x)
+  const deckY=altitude(d)+bank(d)*l-.00117*l*l
+  return mix(y,Math.min(y,deckY-1.65),weight)
+}
 export function terrainHeight(d,l){
   if(l< -32){
     // Continue the road section down to the actual water level. The old
@@ -259,6 +284,12 @@ export function terrainHeight(d,l){
     notch=mix(viaduct,swale,west)
   }
   let final=mix(y,Math.min(-3,y-51),notch)
+  if(l>4.23&&l<17&&stationGap(d)<56){
+    // Cut the bank behind the pumps. Keep the forest stream below the deck.
+    const apron=altitude(d)+gradeBias-.00117*l*l-.12
+    const cut=smooth(56,48,stationGap(d))*smooth(17,13,l)*smooth(4.23,4.54,l)
+    final=mix(final,Math.min(final,apron),cut)
+  }
   if(l>25){
     const p=sidePoint(d,l)
     const n=noise(p.x*.006,p.z*.006)
@@ -266,7 +297,7 @@ export function terrainHeight(d,l){
     final=ridge(d,l,mix(final,far,smooth(25,84,l)))
   }
   if(l< -29)final-=(-(l+29)/54)*Math.max(0,final+5)*.81
-  return final
+  return clearBridge(d,l,final)
 }
 export function groundPoint(d,l,h=0){
   const v=sidePoint(d,l);v.y=terrainHeight(d,l)+h

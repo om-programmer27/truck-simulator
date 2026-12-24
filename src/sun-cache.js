@@ -19,16 +19,27 @@ function shadowTarget(){
 export class SunCache{
   constructor(){
     this.maps=[shadowTarget(),shadowTarget()]
+    // WebGL validates shadow sampler formats even when the shader skips
+    // every lookup. Bind one comparison texel while the atlas is disabled.
+    this.empty=new T.DepthTexture(1,1,T.UnsignedIntType)
+    this.empty.compareFunction=T.LessEqualCompare
+    this.empty.needsUpdate=true
     this.write=0
     this.pending=false
     this.vp=new T.Matrix4()
     this.published=-1
   }
   begin(d,mark,scale,time,force,still){
+    if(this.resolution===0){
+      if(this.published>=0)for(const map of this.maps)map.setSize(2,2)
+      this.pending=this.active=false
+      this.published=-1
+      return null
+    }
     this.now=time
     const shift=Math.abs(d-mark)
     const target=this.maps[this.write]
-    const width=this.resolution||sizeForLight(scale),height=width*5/8
+    const width=this.resolution??sizeForLight(scale),height=width===1024?width:width*5/8
     const reset=force||shift>26||width!==target.width&&this.pending||this.pending&&Math.abs(d-this.anchor)>4.4
     if(!reset&&!this.pending&&shift<=19.65)return null
     this.blend=!reset
@@ -52,6 +63,11 @@ export class SunCache{
   // Retain the previous comparison texture for a brief overlap. Once it
   // is needed for writing, no shader may still refer to that allocation.
   advance(u,d,time,writing){
+    if(this.resolution===0){
+      u.shadeDepth.value=u.shadeLast.value=this.empty
+      u.shadeHistory.value=u.shadePixel.value=0
+      return
+    }
     const age=(time-this.published+2048)%2048
     const span=Math.abs(d-this.origin)
     const t=Math.min(1,Math.max(age/.205,(span-9)/9))

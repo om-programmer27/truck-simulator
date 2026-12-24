@@ -94,7 +94,7 @@ function fittings(parent,material,name){
     parent.add(obj)
     return obj
   }
-  return {box,dial,hoop,build}
+  return {box,dial,hoop,part,build}
 }
 
 function group(parent,x,y,z,rx=0,ry=0){
@@ -112,11 +112,119 @@ function panel(parent,material,width,height,z=0){
   return mesh
 }
 
+const rimRadius=.242
+const wheelLimit=2.5*PI
+
+// Grip anchors stay in wheel space. Sleeves and the shift reach use cabin space.
+function driverArms(root,material,steeringWheel,selector){
+  const rig=group(root,0,0,0),column=steeringWheel.parent
+  rig.name='Driver arms'
+  const fabric=[0x1b2633,2],hide=[0x262c33,2],panel=[0x39434e,2],piping=[0x668aa3,0]
+  const up=new T.Vector3(0,1,0)
+  const target=new T.Vector3(),wrist=new T.Vector3(),delta=new T.Vector3()
+  const wheelToCab=new T.Matrix4()
+  const wheelRotation=new T.Quaternion()
+  const shoulder=new T.Vector3(),pole=new T.Vector3()
+  const upperLength=.35,foreLength=.305
+  function arm(side){
+    const anchor=new T.Vector3(side*rimRadius,0,0)
+    const hand=group(steeringWheel,anchor.x,0,0)
+    hand.name=side>0?'Right glove':'Left glove'
+    const palm=fittings(hand,material,'Glove and thumb')
+    palm.box(hide,.083,.104,.051,side*.024,0,.038,.022)
+    palm.box(hide,.056,.08,.012,side*.027,.003,.062,.006)
+    for(let i=0;i<4;i++){
+      const y=.034-i*.021
+      palm.box(panel,.032,.018,.015,side*.037,y,.066,.007,0,side*.14,-side*.17)
+    }
+    palm.box(panel,.017,.064,.011,side*.008,0,.066,.005,0,0,side*.11)
+    palm.box(hide,.035,.078,.034,-side*.019,.026,.033,.016,0,0,side*.54)
+    palm.box(rubber,.032,.041,.030,-side*.036,.054,.022,.014,-.55)
+    palm.box(piping,.004,.065,.004,side*.018,.002,.071,.002,0,0,side*.11)
+    palm.build()
+    const fingers=fittings(hand,material,'Curled fingers')
+    for(let i=0;i<4;i++){
+      const y=.035-.023*i,len=i===3?.045:.056
+      fingers.box(hide,.029,.022,len,0,y,-.018,.010)
+      fingers.box(panel,.028,.019,.024,side*.004,y,.003,.008)
+      fingers.box(rubber,.054,.021,.023,-side*.016,y,-len+.014,.01,0,side*.15)
+    }
+    const curl=fingers.build()
+    curl.position.set(side*.036,0,.019)
+    const cloth=fittings(rig,material,'Jacket sleeve')
+    cloth.part(new T.CylinderGeometry(.052,.079,1,10),fabric,0,.5,0)
+    cloth.part(new T.CylinderGeometry(.055,.06,.13,10),rubber,0,.92,0)
+    cloth.part(new T.CylinderGeometry(.058,.058,.018,10),piping,0,.87,0)
+    cloth.part(new T.CylinderGeometry(.063,.064,.05,10),fabric,0,.8,0)
+    const sleeve=cloth.build()
+    const jacket=fittings(rig,material,side>0?'Right upper arm':'Left upper arm')
+    jacket.part(new T.CylinderGeometry(.076,.09,upperLength,10),fabric,0,upperLength/2,0)
+    jacket.part(new T.SphereGeometry(.078,10,7),fabric,0,upperLength,0)
+    jacket.part(new T.CylinderGeometry(.081,.083,.021,10),hide,0,upperLength-.07,0)
+    const upper=jacket.build()
+    sleeve.scale.y=foreLength
+    return (reach,visible)=>{
+      hand.visible=visible
+      if(reach>0){
+        // Recompute the live rim endpoint even while the lever is held.
+        if(hand.parent!==rig)rig.add(hand)
+        hand.position.copy(anchor).applyMatrix4(wheelToCab)
+        hand.quaternion.copy(wheelRotation)
+        target.set(-.016,.042,-.023).applyQuaternion(selector.rotation).add(selector.grip)
+        hand.position.lerp(target,reach)
+        const arc=4*reach*(1-reach)
+        hand.position.y+=.072*arc
+        hand.position.z+=.108*arc
+        hand.quaternion.slerp(selector.rotation,reach)
+        curl.rotation.y=-.88*arc-.36*reach
+      }else if(hand.parent!==steeringWheel){
+        steeringWheel.add(hand)
+        hand.position.copy(anchor)
+        hand.quaternion.identity()
+        curl.rotation.y=0
+      }
+      if(!visible)return
+      wrist.set(side*.025,-.027,.061).applyQuaternion(hand.quaternion).add(hand.position)
+      if(hand.parent===steeringWheel)wrist.applyMatrix4(wheelToCab)
+      // Two fixed-length bones. Project the outward/downward bend direction
+      // onto the circle of possible elbows between shoulder and wrist.
+      shoulder.set(driverX+side*.208+.125*reach,2.425-.045*reach,-2.127-.128*reach)
+      delta.subVectors(wrist,shoulder)
+      const distance=delta.length()
+      delta.normalize()
+      // Let the shoulder follow a long reach, retaining a slight elbow bend.
+      const span=Math.min(distance,upperLength+foreLength-.026)
+      shoulder.addScaledVector(delta,distance-span)
+      const along=(upperLength**2-foreLength**2+span**2)/(2*span)
+      const bend=Math.sqrt(Math.max(0,upperLength**2-along**2))
+      pole.set(side*(.48+.28*reach),-1,.36)
+      pole.addScaledVector(delta,-pole.dot(delta)).normalize()
+      sleeve.position.copy(shoulder).addScaledVector(delta,along).addScaledVector(pole,bend)
+      upper.position.copy(shoulder)
+      upper.quaternion.setFromUnitVectors(up,delta.subVectors(sleeve.position,shoulder).normalize())
+      delta.subVectors(wrist,sleeve.position)
+      sleeve.quaternion.setFromUnitVectors(up,delta.normalize())
+    }
+  }
+  const left=arm(-1),right=arm(1)
+  return (reach,visible)=>{
+    rig.visible=visible
+    column.updateMatrix()
+    steeringWheel.updateMatrix()
+    wheelToCab.multiplyMatrices(column.matrix,steeringWheel.matrix)
+    wheelRotation.setFromRotationMatrix(wheelToCab)
+    left(0,visible)
+    right(visible?reach:0,visible)
+  }
+}
+
 function steering(root,material){
   const column=group(root,driverX,2.322,-2.722,-.60)
-  const wheel=fittings(column,material,'Four-spoke wheel')
+  const steeringWheel=group(column,0,0,0)
+  steeringWheel.name='steeringWheel'
+  const wheel=fittings(steeringWheel,material,'Four-spoke wheel')
   const {box,hoop,dial}=wheel
-  hoop(leather,.242,.020,0,0,0)
+  hoop(leather,rimRadius,.020,0,0,0)
   hoop(graphite,.227,.0024,0,0,.012)
   for(const side of [-1,1]){
     // Angled thumb pads, lower fork and brushed inserts.
@@ -143,7 +251,7 @@ function steering(root,material){
   hoop(chrome,.032,.003,0,-.01,.044)
   box(blue,.060,.014,.004,0,-.01,.045,.002)
   box(silver,.031,.002,.001,0,-.01,.048)
-  const rim=wheel.build()
+  wheel.build()
 
   const stock=fittings(column,material,'Steering column')
   stock.dial(rubber,.062,.33,0,-.003,-.182)
@@ -161,7 +269,7 @@ function steering(root,material){
   stalk.box(amber,.014,.004,.002,.278,0,.024)
   const retarder=stalk.build()
   retarder.position.z=-.099
-  return {rim,retarder,indicator}
+  return {steeringWheel,retarder,indicator}
 }
 
 function vent(box,x,y,z,w=.094){
@@ -289,14 +397,14 @@ function gearSelector(root,material,displays){
   thumb.box(trim,.032,.032,.024,0,0,0,.006)
   for(let i=-1;i<=1;i++)thumb.box(i?silver:amber,.025,i?.003:.005,.004,0,i*.008,.012)
   const splitter=thumb.build()
-  const grip=new T.Vector3()
-  return {grip,update(s){
-    const p=selectorPose(s)
+  const grip=new T.Vector3(),rotation=new T.Quaternion()
+  return {grip,rotation,update(p){
     arm.rotation.set(.36*p.y,0,-.245*p.x,'ZXY')
     splitter.position.set(-.061,.038+.036*p.split,.052)
     const range=p.manual&&Number(p.active)>0?(p.split>=.5?'H':'L'):''
     displays.showGate(p.active+range)
     // Photo mode focuses the moving grip in cabin-local coordinates.
+    rotation.copy(pod.quaternion).multiply(arm.quaternion).multiply(head.quaternion)
     grip.copy(faceCenter).applyQuaternion(arm.quaternion).add(arm.position)
       .applyQuaternion(pod.quaternion).add(pod.position)
   }}
@@ -464,8 +572,9 @@ export function createTruckCockpit(u,wipers){
   root.visible=false
   const material=cabinMaterial(u)
   const displays=createTruckDisplays()
-  const {rim,retarder,indicator}=steering(root,material)
+  const {steeringWheel,retarder,indicator}=steering(root,material)
   const shifter=gearSelector(root,material,displays)
+  const driver=driverArms(root,material,steeringWheel,shifter)
   const radioScreen=dashboard(root,material,displays)
   const ray=new T.Raycaster()
   ray.layers.set(2)
@@ -484,17 +593,19 @@ export function createTruckCockpit(u,wipers){
   function update(s,cam,car,photo=null,glance=0){
     root.position.copy(car.shell.position).applyQuaternion(car.quaternion).add(car.position)
     root.quaternion.copy(car.quaternion).multiply(car.shell.quaternion)
-    // The chassis already damps rack travel. The driver's wheel has about
-    // four turns lock-to-lock, independent of the rendering frame rate.
-    rim.rotation.z=-18.6*(s.steer||0)
+    // Map the damped rack to 2.5 turns lock-to-lock without early saturation.
+    steeringWheel.rotation.z=-wheelLimit*clamp((s.steer||0)/s.steeringLock,-1,1)
     const dt=(s.time??0)-lastTime
     const follow=lastTime<0||dt<0?1:1-Math.exp(-dt*14)
-    shifter.update(s)
+    const hands=!photo&&api.hands
+    const pose=selectorPose(s,false,hands)
+    shifter.update(pose)
+    driver(pose.reach,hands)
     retarder.rotation.z+=((s.retarder||0)*-.064-retarder.rotation.z)*follow
     indicator.rotation.z+=((s.signalLeft?.12:s.signalRight?-.12:0)-indicator.rotation.z)*follow
     lastTime=s.time??0
     rain(s)
-    displays.update(s,api.imperial,api.radio)
+    displays.update(s,api.imperial,api.radio,pose.display)
     // Renderer disables automatic scene transforms for its multiple passes.
     root.updateMatrixWorld(true)
 
@@ -522,14 +633,14 @@ export function createTruckCockpit(u,wipers){
     cam.updateMatrixWorld()
     u.eyePos.value.copy(cam.position)
   }
-  const column=rim.parent
+  const column=steeringWheel.parent
   const api={
     radioScreen,
     hitsRadio(camera,x,y){
       ray.setFromCamera({x,y},camera)
       return ray.intersectObject(radioScreen,false).length>0
     },
-    root,wings,update,imperial:false,pivot:column.position,selector:shifter.grip,
+    root,wings,update,hands:true,imperial:false,pivot:column.position,selector:shifter.grip,
     reset(){lastTime=-1}
   }
   return api

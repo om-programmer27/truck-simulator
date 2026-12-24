@@ -4,9 +4,11 @@ import {TRUCK} from './truck-spec.js'
 
 // Slopes in cab space at one metre behind the glass. A single off-axis
 // frustum covers both lenses on each side, including the wide kerb view.
+// The glass samples in normalized coordinates. Keep this optical aspect
+// independent of the pixel grid so resizing never crops or stretches a pane.
 const halfY=.62,aspect=3/4,halfX=halfY*aspect
 export function wingMirror(side){
-  const target=new T.WebGLRenderTarget(288,384,{
+  const target=new T.WebGLRenderTarget(256,512,{
     minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,stencilBuffer:false
   })
   target.texture.name=side<0?'Left wing':'Right wing'

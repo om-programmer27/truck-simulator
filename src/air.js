@@ -3,7 +3,7 @@
 export const airPass=/*glsl*/`
   uniform mat4 viewToLight,viewToPreviousLight;
   uniform sampler2DShadow shadeDepth,shadeLast;
-  uniform float shadeHistory;
+  uniform float shadeHistory,shadePixel;
   uniform sampler2D previousAir;
   uniform vec3 lightView;
   uniform vec2 airPixel,viewExtent,viewShift;
@@ -75,7 +75,7 @@ export const airPass=/*glsl*/`
   float shafts(vec3 viewRay,float farMeter,float seed){
     float len=min(74.,farMeter);
     float facing=dot(viewRay,lightView);
-    if(len<2.||inside>.92||weatherRain>.945||facing<-.67)return 0.;
+    if(shadePixel==0.||len<2.||inside>.92||weatherRain>.945||facing<-.67)return 0.;
     vec3 ray=viewRay*(.5*len);
     // The scattering integral must follow the same two light maps as
     // the road. Changing the light projection instantly left a flash in

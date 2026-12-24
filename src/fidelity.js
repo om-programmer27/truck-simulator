@@ -1,29 +1,34 @@
 // Budgets expressed in world space. Only pixel density responds to frame
 // time: the view of a hillside must not change when the GPU gets busy.
-function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge){
+function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,wingWidth=256,wingHeight=512){
   const road=Math.ceil(ahead/80)
   const rear=Math.ceil(back/80)
   const sight=Math.round(ahead*.908)
-  return Object.freeze({label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,road,rear,sight})
+  return Object.freeze({label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,road,rear,sight,wingWidth,wingHeight})
 }
 export const profiles=Object.freeze([
   //             size   pixel cap  road  cube air   sun   near    road rear wood 3D  forks rock plant
-  preset('Auto',   0,    2100000, 0,     256,0,    0,     .87,    930,467, 734, 57,17.5,174,  1.07),
-  preset('Low',    .74,  1630000, .344,  192,.72,  1280,  .68,    774,467, 568, 43,13.2,127,   .81),
-  preset('Medium', .935, 2350000, .487,  256,.935, 1792,  .935,   935,467, 754, 64,18.3,188,  1.16),
+  preset('Auto',   0,    2100000, 0,     256,0,    null,  .87,    930,467, 734, 57,17.5,174,  1.07,256,384),
+  preset('Low',    .74,  1630000, 0,     192,.72,  0,     .68,    774,467, 568, 43,13.2,127,   .81,128,256),
+  preset('Medium', .935, 2350000, .487,  256,.935, 1024,  .935,   935,467, 754, 64,18.3,188,  1.16,256,384),
   // High preserves the old Ultra resolution and reflection budget.
   preset('High',   1,    4020000, .64,   320,1,    2304,  1.,    1088,549, 924, 81,23.5,226,  1.37),
   preset('X-High', 1.067,5120000, .763,  384,1.14, 3072,  1.18,  1250,625,1082,102,31.0,282,  1.58),
   preset('Ultra',  1.17, 6720000, .875,  512,1.28, 3840,  1.38,  1410,709,1235,126,37.5,336,  1.83)
 ])
 export const qualityNames=profiles.map(q=>q.label)
+// Preserve saved profile indices and the extended Video menu choices.
+export const defaultQuality=2
+export function nextQuality(index){
+  return index===1?2:index===2?3:1
+}
 export function pixelBudget(index,adaptive,parked,dynamic=index===0){
   const view=profiles[index]||profiles[0]
   const ceiling=view.scale||1
   const driving=dynamic&&!parked
   const scale=driving?Math.min(ceiling,adaptive):ceiling
-  let mirrorScale=view.mirror||(scale>.93?.463:.354)
-  if(parked&&index!==1)mirrorScale=Math.max(mirrorScale,.712)
+  let mirrorScale=index===0?(scale>.93?.463:.354):view.mirror
+  if(parked&&mirrorScale)mirrorScale=Math.max(mirrorScale,.712)
   // A wet road only samples the low frequencies of the reflection.
   // Scale this pass separately while protecting the finest preset at rest.
   if(driving&&scale<1)mirrorScale=Math.min(mirrorScale,.219+scale*.363)
@@ -51,7 +56,7 @@ export function effectPlan(view,scale,adaptive,exportPixels=0){
   const driven=adaptive&&!exportPixels
   const air=view.air||scale
   const detail=driven?Math.min(air,.545+scale*.471):air
-  const atlas=driven&&scale<.88?Math.min(view.shadow,scale<.673?2560:3072):view.shadow
+  const atlas=driven&&scale<.88&&view.shadow?Math.min(view.shadow,scale<.673?2560:3072):view.shadow
   const paint=driven&&scale<.896?Math.min(view.probe,scale<.673?224:288):view.probe
   return {detail,atlas,paint}
 }

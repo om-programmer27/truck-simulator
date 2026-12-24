@@ -2,7 +2,7 @@ import {roadTypes,roadType} from './fleet.js'
 import {lineup,trafficSpecs} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
-import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
+import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth,rightKerb} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
 export const WRECK_DELTA_V=15
@@ -27,7 +27,7 @@ function proxy(s,isPlayer){
   const angle=heading(s.d)+s.yaw+(!isPlayer&&s.sign<0?PI:0)
   const c=cos(angle),r=sin(angle),u=isPlayer?s.vel:s.speed,v=s.sideVel
   const type=roadType(s)
-  const mass=isPlayer?lineup[id].weight:(type?.weight??trafficSpecs[id]?.weight??lineup[id].weight)
+  const mass=isPlayer?(s.mass??lineup[id].weight):(type?.weight??trafficSpecs[id]?.weight??lineup[id].weight)
   const inertia=isPlayer?setup[id].inertia:type?.heavy?3.65:1.55
   return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*inertia),
     vx:c*u-r*v,vy:r*u+c*v,omega:s.rot}
@@ -37,7 +37,7 @@ function move(a,x,y){
   const d=(cs*x+sn*y)/max(.8,1-s.l*curve(s.d))
   s.l+=-sn*x+cs*y
   const entrant=a.isPlayer||s.ride
-  s.d=clamp(s.d+d,entrant?0:-96,entrant?LENGTH:LENGTH+42)
+  s.d=clamp(s.d+d,entrant?0:-96,entrant?(s.roadEnd??LENGTH):LENGTH+42)
   s.yaw+=theta-heading(s.d)
 }
 function faceContact(a,b){
@@ -272,7 +272,7 @@ export function vehicleContact(player,traffic,isPlayer=true){
 export function roadWidth(d,side,rails){
   const deck=blend(d,bridges,6)
   const tunnel=blend(d,tunnels,7)
-  const ordinary=side<0?RAIL-.033:PAVE+.135
+  const ordinary=side<0?RAIL-.033:rightKerb(d)
   return ordinary+deck*(PAVE+.057-ordinary)+tunnel*(4.405-ordinary)+(rails?.offset(d,side)??0)
 }
 export function barrierContact(s,isPlayer=true,rails=s.rails){

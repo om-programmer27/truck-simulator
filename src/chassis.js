@@ -1,4 +1,5 @@
 import {stepTrailer} from './trailer.js'
+import {bay} from './freight.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
@@ -91,7 +92,7 @@ function powertrain(s,cfg,dt){
   const prevBrake=s.prevBrake||0
   if(s.airPressure==null)s.airPressure=115
   // Compressor charges air proportional to diesel RPM
-  const chargeRate=(2.8+4.6*clamp(s.rpm/rev,0,1))*dt
+  const chargeRate=s.engineOn===false?0:(2.8+4.6*clamp(s.rpm/rev,0,1))*dt
   // Applying brakes consumes air; parking brake release consumes a puff too
   const applyDraw=max(0,brakeReq-prevBrake)*16.5
   const holdDraw=brakeReq>.05?brakeReq*2.1*dt:0
@@ -117,7 +118,7 @@ function powertrain(s,cfg,dt){
   const paddle=s.manual&&!s.autopilot&&!s.wrecked&&!back
   const match=paddle&&s.downshift&&s.shift>0?sin(Math.PI*s.shift/s.shiftLength):0
   const rpm=s.wrecked?idle:clamp(max(clutch,coupled+revFlare+match*160),idleBase*.9,rev)
-  s.rpm=damp(s.rpm,rpm,s.shift>0?12:8,dt)
+  s.rpm=s.engineOn===false?0:damp(s.rpm,rpm,s.shift>0?12:8,dt)
   const load=s.rpm/rev
   const opening=paddle?max(throttle*(1-smooth(.95,1.,max(load,coupled/rev))),match*.12)
     :throttle*(1-smooth(.94,1.005,load))
@@ -130,18 +131,26 @@ function powertrain(s,cfg,dt){
   const lowEnd=smooth(.18,.44,load)
   const peakBand=1-.28*smooth(.74,1.02,load)
   const torque=(.62+.58*lowEnd)*peakBand*cfg.boost
-  const hp=s.car.power
+  const hp=s.horsepower??s.car.power
   // Higher drivetrain torque multiplier in low gears for steep Passo Sera climbs
   // Removing the loaded box leaves the tractor and its driveline.
-  const mass=s.trailer?.parked?s.car.weight*.54:s.car.weight
+  const mass=s.mass??s.car.weight
   const power=hp*745.7*.90/mass
   const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6
   const lowGearBoost=s.gear>0&&s.gear<=6?1.18:1.0
-  const demand=back?-s.driveLoad*2.45*smooth(7.2,5.8,speed):
-    s.driveLoad*power*torque*lowGearBoost/max(2.6,coupledSpeed)*(1-.88*shiftCut)*smooth(s.car.speed+2,s.car.speed-6,s.kmh)
+  const loading=Math.min(1,s.car.weight/mass)
+  // Yard crawl keeps the stopping distance on pedal release within the
+  // driver's alignment margin, even with the turbine on the fifth wheel.
+  const crawl=s.contract&&s.d>=bay.crawl
+  const reverse=crawl?smooth(1.25,.85,speed):smooth(7.2,5.8,speed)
+  // With the trailer released, use the same walking pace for the short
+  // transfer to Truck Parking as for backing into the loading bay.
+  const parking=crawl&&!s.trailer.attached
+  const demand=back?-s.driveLoad*2.45*Math.sqrt(loading)*reverse:
+    (parking?smooth(1.6,1.1,speed):1)*s.driveLoad*power*torque*lowGearBoost/max(2.6,coupledSpeed)*(1-.88*shiftCut)*smooth(s.car.speed+2,s.car.speed-6,s.kmh)
 
   // Aero + rolling resistance tuned for heavy commercial tractor
-  const drag=.00058*speed*speed+s.ride.wingDragN/s.car.weight
+  const drag=(.00058*speed*speed+s.ride.wingDragN/s.car.weight)*loading
   const rolling=.082+.0032*speed+s.ride.drag
   const scrub=s.scrape*(.18+.04*speed+(.0004+.0007*s.grinding)*speed*speed)
   const bent=s.bodyWear*(.12+.0003*speed*speed)
@@ -153,12 +162,16 @@ function powertrain(s,cfg,dt){
 
   // Multi-stage Retarder (0–3): smooth hydrodynamic driveline braking
   const retStage=s.wrecked?0:clamp(s.retarder||0,0,3)
-  const retarderForce=retStage>0&&speed>.8?(retStage*.92*smooth(1,14,speed)):0
+  const retarderForce=retStage>0&&speed>.8?(retStage*(s.tune?.retarder?1.48:.92)*smooth(1,14,speed)):0
 
-  const resist=drag+rolling+scrub+bent+(1-throttle)*(.22+.36*load)+hand*.42+jakeForce+retarderForce
-  const force=s.wrecked?0:demand*(1-.86*brake)*(1-.45*s.engineDamage)
+  const resist=drag+rolling+scrub+bent+(1-throttle)*(.22+.36*load)+hand*.42+(jakeForce+retarderForce)*loading
+  // Emergency governor allows a low-gear crawl to the next station. Slow
+  // down progressively if the tank runs dry at highway speed.
+  const limp=s.fuel===0
+  const output=limp?clamp(demand,-1.6,2.2)*smooth(5,4,speed):demand
+  const force=s.wrecked||s.engineOn===false?0:output*(1-.86*brake)*(1-.45*s.engineDamage)
   const overrun=paddle?(1-throttle)*.28*load*load+smooth(1,1.05,coupled/rev)*1.1:0
-  return [force,brake,resist+overrun]
+  return [force,brake,resist+overrun+(limp?3*smooth(4.7,5.3,speed):0)]
 }
 
 // Forces in the wheel frame, divided by vehicle mass (m/s²). Each contact
@@ -231,7 +244,7 @@ export function stepChassis(s,input,dt){
   // Heavy truck steering is slightly slower/heavier; air brake pedals modulate smoothly
   s.throttle=damp(s.throttle,gas,gas>s.throttle?10:18,dt)
   s.hand=damp(s.hand,hand,hand>s.hand?8:5,dt)
-  s.brake=damp(s.brake,stop,14,dt)
+  s.brake=damp(s.brake,stop,s.tune?.air?25:14,dt)
   // Driver demand changes immediately. Only the physical rack takes time to move.
   s.angle=auto?damp(s.angle,turn,12,dt):turn
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
@@ -249,11 +262,12 @@ export function stepChassis(s,input,dt){
   const wet=s.wetness*(1-.54*s.lamps)
   const coefficient=car.grip*(1.08-.24*wet*(s.diffLock?.55:1))*(stable?1.05:1)*diffBonus
   stepAero(s,dt)
-  const wingDown=s.ride.wingDownN/car.weight
+  const mass=s.mass??car.weight
+  const wingDown=s.ride.wingDownN/mass
   const g=GRAVITY*(s.normalG+cfg.aero*speed*speed)+wingDown
   // High CG produces significant longitudinal load transfer under braking & throttle
   const aft=wingDown*(cfg.front+.67/cfg.wb)
-  const dragMoment=s.ride.wingDragN/car.weight*1.07
+  const dragMoment=s.ride.wingDragN/mass*1.07
   const transfer=clamp((s.ax*cfg.height+dragMoment)/(cfg.wb*g),-.34,.32)
   const weightF=clamp(cfg.front-aft/g-transfer,.20,.78)
   const lateralTransfer=clamp(abs(s.ay)/GRAVITY*.068,0,.14)
@@ -297,7 +311,10 @@ export function stepChassis(s,input,dt){
   // friction to arrest lateral slip even with the brakes fully applied.
   const rolling=abs(v)>.31?min(1,speed/(.64*abs(v))):1
   // Heavy commercial air brakes generate ~8.4 m/s² peak deceleration
-  const brakeDemand=brake*8.85*rolling
+  // Trailer brakes provide additional force, but cannot fully compensate
+  // for payload inertia at maximum pressure.
+  const loadRatio=min(1,(car.weight+6000)/mass)
+  const brakeDemand=brake*(s.tune?.air?11.1:8.85)*rolling*loadRatio**.8
   const fBias=mix(cfg.brakes,weightF,.42)
   const stopF=brakeDemand*fBias*(1-ride.frontFade)
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
@@ -375,7 +392,8 @@ export function stepChassis(s,input,dt){
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
   s.lat=forward*sy+right*cy
   const progress=(forward*cy-right*sy)/(1-s.l*k)
-  s.d=clamp(s.d+progress*dt,0,LENGTH)
+  s.d=clamp(s.d+progress*dt,0,s.roadEnd??LENGTH)
+  if(s.contract&&s.d>=s.roadEnd&&s.vel>0)s.vel=0
   s.l+=s.lat*dt
   if(s.d===0&&s.vel<0)s.vel=0
   s.yaw+=.5*(r+s.rot)*dt-(heading(s.d)-rRoad)
@@ -422,11 +440,12 @@ function spring(s,position,velocity,target,stiffness,halfDamping,rate,dt,lo,hi){
 export function suspension(s,dt){
   const cfg=setup[s.carId]
   const ride=s.ride,rate=cfg.spring
-  const wingG=ride.wingDownN/(s.car.weight*GRAVITY)
+  const wingG=ride.wingDownN/((s.mass??s.car.weight)*GRAVITY)
   // Soft, tall semi-truck air-ride suspension: visible body roll in mountain
   // corners and noticeable nose dive under heavy air braking.
   const pitch=clamp(s.ax*(cfg.height*.0092)+ride.pitch+.015*wingG,-.078,.058)
-  const roll=clamp(s.ay*(cfg.height*.0118)+ride.roll,-.145,.145)
+  const payload=s.trailer?.attached?s.trailer.cargoMass||0:0
+  const roll=clamp(s.ay*(cfg.height*.0118)*(1+payload/36000)+ride.roll,-.145,.145)
   const sink=min(.022,.015*(cfg.aero*s.vel*s.vel+wingG)/(rate*rate))
   const heave=clamp((1-s.normalG)*.125+ride.heave-sink,-.085,.065)
   spring(s,'pitch','pitchRate',pitch,165,7.2,rate,dt,-.095,.095)

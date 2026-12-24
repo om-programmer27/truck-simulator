@@ -59,7 +59,7 @@ def main():
         for name, digest in checksums.items():
             assert sha256(archive.read(name)).hexdigest() == digest
         assert counts['.blend'] >= 26 and counts['.car'] >= 9
-        assert all('Strada/public/plates/%s.webp' % i in checksums for i in range(1, 10))
+        assert all('Strada/public/loading/truck-%s.png' % i in checksums for i in range(1, 6))
     os.replace(tmp, target)
     print(target.name, len(checksums), 'verified files,', target.stat().st_size, 'bytes')
     print(counts)
