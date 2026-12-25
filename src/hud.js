@@ -274,6 +274,13 @@ export class HUD{
   expire(now){
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
+  frameRate(fps){
+    const value=Math.round(fps)
+    if(value!==this.lastFPS){
+      this.lastFPS=value
+      text($('fps'),value+' FPS')
+    }
+  }
   update(s,now,fps,exterior=this.dialVisible){
     cargoHUD(s)
     fuelHUD(s,exterior)
@@ -306,7 +313,7 @@ export class HUD{
       this.nextMap=now+48
       text($('remain'),lengthLabel(dest-s.d,this.imperial))
       $('progress').style.transform='scaleX('+clamp(s.d/LENGTH,0,1)+')'
-      if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
+      if(!$('fps').hidden)this.frameRate(fps)
     }
     if(racing){
       text($('chrono'),timeStr(s.timing))

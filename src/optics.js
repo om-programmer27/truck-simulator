@@ -174,7 +174,8 @@ const resolve=/*glsl*/`
 const isolate=/*glsl*/`
   vec4 tap(vec2 p){
     vec3 c=texture2D(mainColor,p).rgb;
-    float white=smoothstep(.684,.99,lum(c));
+    // Keep white body panels and snow out of the soft glow shoulder.
+    float white=smoothstep(.765,1.,lum(c));
     // Sunlit maple leaves and oxidised stone share the hue of warm
     // incandescent light. Only a narrow red tail or reflector should
     // scatter additional red into the adjoining pixels.

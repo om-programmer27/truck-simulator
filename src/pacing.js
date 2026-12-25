@@ -1,6 +1,30 @@
 // Pacing gates presentation only. The physics accumulator, controls and
 // haptic events continue to run on every available animation callback.
 export const frameRates=[60,30,0]
+// Count presented frames, including long intervals, independently of the
+// resolution controller. Smooth frame duration rather than averaging rates.
+export class FrameMeter {
+  constructor(){this.reset()}
+  reset(){
+    this.start=NaN
+    this.count=this.period=0
+  }
+  sample(now){
+    const elapsed=now-this.start
+    if(!(elapsed>0)){
+      this.start=now
+      return 0
+    }
+    this.count++
+    if(elapsed>=250){
+      const duration=elapsed/this.count
+      this.period=this.period?this.period+(duration-this.period)*(1-Math.exp(-elapsed/400)):duration
+      this.start=now
+      this.count=0
+    }
+    return 1000/(this.period||elapsed/this.count)
+  }
+}
 export class FramePacer {
   reset(){
     this.next=0

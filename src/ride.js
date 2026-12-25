@@ -26,6 +26,8 @@ function wheel(x,z){
 export function resetRide(s){
   const {front,rear,offset,rearOffset,trailerAxles}=TRUCK
   s.ride={
+    // Scratch results for the powertrain and two tyre solves per substep.
+    propulsion:{},frontForces:{},rearForces:{},
     wheels:[wheel(-offset,front),wheel(offset,front),wheel(-rearOffset,rear),wheel(rearOffset,rear)],
     trailerWheels:s.trailer?.parked?.wheels??trailerAxles.flatMap(z=>[-rearOffset,rearOffset].map(x=>({...contact(x,z),spin:0}))),
     burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:offset*2,water:0,drag:0,

@@ -103,6 +103,8 @@ class Pool {
     this.g=g
     this.attributes=attributes.map(name=>{
       const a=new T.InstancedBufferAttribute(new Float32Array(4*n),4).setUsage(T.DynamicDrawUsage)
+      a.headRange={start:0,count:0}
+      a.wrapRange={start:0,count:0}
       g.setAttribute(name,a)
       return a
     })
@@ -134,8 +136,13 @@ class Pool {
     this.g.instanceCount=min(this.limit,this.cursor)
     for(const a of this.attributes){
       a.clearUpdateRanges()
-      a.addUpdateRange(start*4,head*4)
-      if(head<n)a.addUpdateRange(0,(n-head)*4)
+      a.headRange.start=start*4
+      a.headRange.count=head*4
+      a.updateRanges.push(a.headRange)
+      if(head<n){
+        a.wrapRange.count=(n-head)*4
+        a.updateRanges.push(a.wrapRange)
+      }
       a.needsUpdate=true
     }
     this.saved=this.cursor

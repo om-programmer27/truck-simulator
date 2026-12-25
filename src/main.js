@@ -3,7 +3,7 @@ import {defaultQuality,nextQuality,profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
-import {FramePacer,frameRates} from './pacing.js'
+import {FrameMeter,FramePacer,frameRates} from './pacing.js'
 import {nextScale,resolutionPlan,WorkTimer} from './driving-resolution.js'
 import {stillSamples} from './lens.js'
 import {impactRate,captureImpact,wreckDuration} from './incident.js'
@@ -65,6 +65,7 @@ export class Strada {
   constructor(){
     this.prefs=settings()
     this.pacer=new FramePacer()
+    this.meter=new FrameMeter()
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
     this.state.upgrades=loadGarage()
@@ -191,8 +192,11 @@ export class Strada {
     if(!staging)try{localStorage.setItem(saveKey,JSON.stringify({...this.prefs,routeLength:LENGTH}))}catch{}
   }
   invalidate(){this.dirty=true}
-  clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
-  resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
+  clearInput(){this.pacer.reset();this.meter.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
+  resetStats(){
+    const f=this.stats??={}
+    f.start=f.steady=f.seconds=f.fast=f.lag=0
+  }
   restart(distance=0,mode=this.state.mode,job=null){
     this.state.difficulty=this.prefs.difficulty
     if(!staging)saveTank(this.state)
@@ -491,9 +495,7 @@ export class Strada {
     const f=this.stats
     const target=frameRates[this.prefs.frameLimit]||60
     if(!f.start){f.start=now;return}
-    f.count++
-    // Include every interval in displayed FPS. Use only normal frame
-    // intervals to decide whether fewer shaded pixels would actually help.
+    // Only normal intervals inform the dynamic resolution budget.
     if(dt>0&&dt<.157){
       f.steady++;f.seconds+=dt
       if(dt*target>1.32)f.lag++
@@ -501,7 +503,6 @@ export class Strada {
     }
     const elapsed=now-f.start
     if(elapsed<1160)return
-    this.fps=1000*f.count/elapsed
     if(this.prefs.dynamic&&now>this.cooldown&&f.seconds>.59){
       const next=nextScale(this.autoScale,this.plan,f,target,this.workTimer.cost())
       if(next!==this.autoScale){
@@ -537,7 +538,7 @@ export class Strada {
     if(this.still!==still){
       this.still=still
       this.dirty=true
-      this.fps=0
+      this.meter.reset()
       this.resetStats()
       this.quality()
     }
@@ -563,13 +564,22 @@ export class Strada {
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
-      else{this.fps=0;this.resetStats()}
+      else if(this.stats.start)this.resetStats()
       this.audio.update(s)
     }else{
       if(!this.menu.page&&this.dirty)this.audio.update(s)
       this.hud.expire(now)
       if(!this.dirty&&!g.wingsPending){
-        if(this.samples<stillSamples(this.menu.page==='photo'?this.menu.orbit:null))g.refine(s,this.samples++)
+        // With the FPS overlay open, pace real stationary samples too.
+        // Otherwise let the GPU sleep once the still image has converged.
+        const live=this.prefs.fps&&!this.menu.page&&!this.hud.root.hidden
+        if(live&&!this.pacer.present(now,frameRates[this.prefs.frameLimit]))return
+        if(live||this.samples<stillSamples(this.menu.page==='photo'?this.menu.orbit:null)){
+          // Rotate through the eight jitter positions with bounded history.
+          if(live&&this.samples>=24)this.samples=16
+          g.refine(s,this.samples++)
+          if(live)this.hud.frameRate(this.fps=this.meter.sample(now))
+        }
         return
       }
     }
@@ -580,12 +590,13 @@ export class Strada {
     try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still)}
     finally{if(measure)this.workTimer.end()}
     if(!this.menu.page){
+      this.fps=this.meter.sample(now)
       // Camera overrides (rear look, impact cutaway) resolve during draw.
       // The cab samples its lever there, even with the instruments switched off.
       const exterior=!g.cockpit.root.visible
       if(!this.hud.root.hidden){
         if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
-        this.hud.update(s,now,still?0:this.fps,exterior)
+        this.hud.update(s,now,this.fps,exterior)
       }else if(exterior)selectorPose(s,true)
     }
   }

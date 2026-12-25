@@ -197,10 +197,39 @@ function wetTyre(width){
   return g
 }
 const frontTyre=wetTyre(.35),dualTyre=wetTyre(.67)
+// At chase distance the eight exported wheels cost 258k triangles for
+// roughly 40 pixels apiece. Revolve the tyre, rim and hub profiles once.
+// The original steering and suspension pivots still drive every axle.
+function roadWheel(dual){
+  const parts=[]
+  function profile(finish,points){
+    const g=new T.LatheGeometry(points.map(([r,x])=>new T.Vector2(r,x)),32)
+    const values=new Uint8Array(g.attributes.position.count*2)
+    for(let i=0;i<values.length;i+=2){values[i]=finish;values[i+1]=218}
+    g.setAttribute('finish',new T.BufferAttribute(values,2))
+    parts.push(g.rotateZ(-Math.PI/2))
+  }
+  const radius=TRUCK.radius,w=dual?.335:.175
+  const tread=dual?[[radius,-.035],[radius-.027,-.014],[radius-.027,.014],[radius,.035]]:[]
+  profile(3,[[.282,-w],[.4,-w],[.478,.025-w],[radius,.055-w],...tread,
+    [radius,w-.055],[.478,w-.025],[.4,w],[.282,w]])
+  profile(4,[[0,-w],[.285,-w],[.285,w],[.253,w],[.236,w-.051],[.114,w-.051]])
+  profile(6,[[.114,w-.051],[.104,w+.004],[0,w+.004]])
+  return mergeGeometries(parts)
+}
+const steerWheel=roadWheel(false),tandemWheel=roadWheel(true)
+export function wheelDetail(camera,compact){
+  camera.layers.disable(compact?11:12)
+  camera.layers.enable(compact?12:11)
+}
 export function reflectionWheels(car){
   for(let i=0;i<car.rims.length;i++){
     const wheel=car.rims[i]
-    wheel.traverse(o=>o.layers.disable(8))
+    wheel.traverse(o=>{if(o.isMesh)o.layers.set(11)})
+    const road=new T.Mesh(i<2?steerWheel:tandemWheel,car.material)
+    if(i%2===0)road.rotation.y=Math.PI
+    road.layers.set(12)
+    wheel.add(road)
     const tyre=new T.Mesh(i<2?frontTyre:dualTyre,car.material)
     tyre.layers.set(8)
     wheel.add(tyre)

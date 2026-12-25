@@ -8,7 +8,7 @@ import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
 import {headlightPower} from './truck-systems.js'
-import {loadTruckGLTF,poseTrailer,reflectionWheels} from './truck-model.js'
+import {loadTruckGLTF,poseTrailer,reflectionWheels,wheelDetail} from './truck-model.js'
 import {mirrorTrailer} from './wing-mirrors.js'
 import {createTruckCockpit} from './truck-cockpit.js'
 import {habitatData,Nature} from './nature.js'
@@ -52,6 +52,7 @@ import {loadSottobosco} from './sottobosco.js'
 import {loadWings} from './wings.js'
 import {setCoat} from './patina.js'
 import {Glance} from './glance.js'
+import {ChaseRig} from './chase.js'
 import {loadStella} from './stella.js'
 import {loadingBay} from './loading-bay.js'
 import {fuelMarkers} from './stations.js'
@@ -60,13 +61,16 @@ import {bay} from './freight.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,tunnels,tunnelShade,mix} from './route.js'
+import {CHUNK,roadPoint,heading,grade,bank,clamp,smooth,blend,tunnels,tunnelShade,mix} from './route.js'
 
-const V=T.Vector3, M=T.Matrix4
-// Room for the full 11.38 m body, including the tail 7.65 m behind the origin.
+const V=T.Vector3
 const paintFaces=[2,4,0,5,2,1,4,3]
+const noTraffic=[]
+function inTrafficRange(t,d,back,orbit){
+  return t.active&&Math.abs(t.d-d)<278&&(t.d>d-back||orbit)
+}
 const defaultViews=[
-  {z:17.8,y:6.64,tilt:.306,fov:48},
+  null, // The articulated chase boom follows the road behind the trailer.
   {z:21.2,y:8.48,tilt:.319,fov:51},
   {z:-3.89,y:2.38,tilt:.074,fov:65},
   {z:-3.98,y:1.05,tilt:.03,fov:66},
@@ -117,6 +121,7 @@ export class Renderer {
     this.stage=new T.Group()
     this.scene.add(this.stage)
     this.chunks=new Map()
+    this.roadGroups=[]
     this.bands=new RoadBands(this.stage)
     this.barriers=new BarrierMeshes()
     this.scale=1
@@ -129,6 +134,7 @@ export class Renderer {
     this.lightMark=-Infinity
     this.camIndex=0
     this.look=new Glance()
+    this.chase=new ChaseRig()
     this.view=profiles[0]
     this.data={}
     this.garage=new Map()
@@ -286,7 +292,7 @@ export class Renderer {
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
     const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&!exportPixels
-    const [outW,outH]=outputExtent(w,h,this.width,this.height,dpr,reconstruct)
+    const [outW,outH]=outputExtent(w,h,this.width,this.height,dpr,reconstruct,this.view===profiles[2]?1.25:1.53)
     // setSize takes logical dimensions. Offscreen targets and photo exports
     // are already in physical pixels, so apply DPR only once.
     if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW/dpr,outH/dpr,false)
@@ -325,11 +331,14 @@ export class Renderer {
       g.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false})
     }
     this.bands.sync(this.chunks,c,road)
+    this.roadGroups.length=0
+    for(const group of this.chunks.values())this.roadGroups.push(group)
   }
   visible(d,back,ahead,compact=false){
     this.palms.select(d,back,ahead,compact)
-    for(const [i,g] of this.chunks){
-      const offset=i*CHUNK-d
+    for(let i=0;i<this.roadGroups.length;i++){
+      const g=this.roadGroups[i]
+      const offset=g.userData.start-d
       g.visible=offset<ahead&&offset+CHUNK> -back
       const {panel,farCount,works,worksCount,bankDepth,hill,stream}=g.userData
       if(g.visible&&hill)gridDetail(hill,compact)
@@ -387,19 +396,19 @@ export class Renderer {
   }
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
-    const list=s.nearby??[]
+    const list=s.nearby??noTraffic
     // Manual beam switches affect only the player.
     const trafficLight=Math.max(this.u.dusk.value*.82,this.u.rainCloud.value)
     const back=this.look.enabled||this.incident?278:this.camIndex===4?146:26
-    const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
-    for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
+    for(const t of cars.keys())if(!inTrafficRange(t,s.d,back,orbit)||!list.includes(t)){
+      const car=cars.get(t)
       if(car.data.lite)this.standby[car.data.variant??t.id].push(car)
       car.removeFromParent()
       cars.delete(t)
     }
     let count=0
     for(const t of list){
-      if(!visible(t))continue
+      if(!inTrafficRange(t,s.d,back,orbit))continue
       let car=cars.get(t)
       const partner=t.remote?this.partner(t):null
       if(partner&&car?.data.lite&&!car.panelDamage){
@@ -440,7 +449,6 @@ export class Renderer {
   positionCamera(s,orbit){
     const {d,l,vel}=s
     const cam=this.camera,aspect=cam.aspect
-    const v=defaultViews[this.camIndex]
     const glance=this.look.enabled&&!orbit
     const cutaway=!orbit&&!glance&&impactView(s)
     this.incident=!!cutaway
@@ -448,24 +456,28 @@ export class Renderer {
     const seated=orbit?.seat?orbit:null
     const driving=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
     cam.near=driving?.077:.222
-    const g=grade(d)
-    const a=heading(d)
-    const speed=smooth(2,70,Math.abs(vel))
-    const relAspect=clamp(1.57/aspect,1,2.4)
+    const dock=s.contract?smooth(bay.d-29,bay.d,d):0
+    if(this.chase&&(orbit||this.camIndex!==0))this.chase.time=-Infinity
     if(cam.view?.enabled)cam.clearViewOffset()
     if(orbit&&!seated){
       orbitCamera(cam,s,this.car.position,orbit)
+    }else if(this.camIndex===0&&!seated){
+      this.chase.position(cam,s,this.car.position,dock,glance?this.look:null)
     }else if(glance&&!driving){
       this.look.position(cam,s,this.car.position,this.camIndex)
     }else{
-      const look=this.camIndex>=2
+      const g=grade(d),a=heading(d)
+      const speed=smooth(2,70,Math.abs(vel))
+      const relAspect=clamp(1.57/aspect,1,2.4)
+      const v=defaultViews[seated?4:this.camIndex]
+      const look=!!seated||this.camIndex>=2
       const lead=heading(d+12+speed*8)-a
       const rot=a+(s.camYaw??s.yaw??0)*(look?.87:.42)
       const z=v.z+(look?0:(relAspect-1)*1.13+speed*.28)
       const tunnel=look?0:blend(d-z,tunnels,24)
       const y=mix(v.y+(!look?(relAspect-1)*.52:0),4.55,tunnel)
       const pullOff=smooth(36,16,stationGap(d-12))*smooth(3,6,l)
-      const offset=look?0:-(this.camIndex?2.55:3.45)*(1-tunnel)-pullOff*4
+      const offset=look?0:-2.55*(1-tunnel)-pullOff*4
       const da=rot+(look?.04:.196)*lead
       cam.position.copy(this.car.position)
       cam.position.x+=Math.cos(rot)*offset-Math.sin(rot)*z
@@ -473,11 +485,10 @@ export class Renderer {
       cam.position.y+=y-g*z+(s.shake||0)
       cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
       cam.rotation.set(Math.atan(g)-mix(v.tilt,.216,tunnel)+(s.pitch||0)*.32,-da+Math.atan(offset/(z-2)),(s.camRoll||0)+bank(d)*.48,'YXZ')
-      if(s.contract&&!look&&d>bay.d-29){
+      if(dock&&!look){
         // Lift chase views smoothly so the driver can see both rear corners.
-        const blend=smooth(bay.d-29,bay.d,d)
-        cam.position.y+=blend*8
-        cam.rotation.x-=blend*.43
+        cam.position.y+=dock*8
+        cam.rotation.x-=dock*.43
       }
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -635,6 +646,8 @@ export class Renderer {
     collectLamps(this.u.lampOutput.value,this.car,this.localCars)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
+    const economy=this.view===profiles[1]||this.view===profiles[2]
+    wheelDetail(this.camera,economy&&!around&&this.camIndex<2)
     this.crinale.update(d,this.view,around)
     this.bridges.update(d,this.view,around)
     this.tunnels.update(d,this.view,around)
@@ -652,8 +665,10 @@ export class Renderer {
     // Always refresh on cuts and every time the viewpoint changes abruptly.
     const reframe=this.force||this.prevView!==this.camIndex||!!orbit!==this.hadOrbit||
       this.look.cut||this.incident!==this.wasIncident||this.camIndex>=2&&this.look.enabled!==this.wasLooking
-    const skip=this.scale<.932&&!reframe&&!orbit&&time>0
-    const moving=this.adaptive&&skip&&this.scale<.842&&this.interleave!==false
+    // Fixed Medium runs at .935, just above the adaptive skip threshold.
+    // Budget the wet-road and paint passes even at native preset scale.
+    const skip=(economy||this.scale<.932)&&!reframe&&!orbit&&!still&&time>0
+    const moving=skip&&(economy||this.adaptive&&this.scale<.842)&&this.interleave!==false
     const schedule=reflectionSchedule(this.frame,skip,moving,!!request,
       Math.abs(this.mirrorMark-d),Math.abs(s.yaw-this.mirrorYaw),Math.abs(this.probeMark-d),
       this.frame-this.roadFrame,this.frame-this.paintFrame)

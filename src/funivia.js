@@ -115,13 +115,17 @@ function carrierBatch(part,material,capacity) {
   const mesh=new T.InstancedMesh(geometry,material,capacity)
   mesh.name='Aquile / '+block.name
   mesh.count=0
-  mesh.frustumCulled=false
+  // Include the two possible hanger pivots and every swing angle. Build
+  // the batch bounds in lift-local space while filling its instance data.
+  geometry.computeBoundingSphere()
+  const radius=geometry.boundingSphere.radius+geometry.boundingSphere.center.length()+.96
+  mesh.boundingSphere=new T.Sphere()
   // The scenery shadow map is cached for several frames. Excluding
   // moving carriers avoids leaving a stationary shadow of an old cabin.
   mesh.layers.set(5)
   mesh.layers.enable(1)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  return {mesh,rig,colour}
+  return {mesh,rig,colour,bounds:new T.Sphere(new T.Vector3(),radius)}
 }
 function instance(batch,p,colour,id){
   const {mesh,rig}=batch
@@ -135,6 +139,9 @@ function instance(batch,p,colour,id){
   matrix[slot+12]=p.q
   matrix[slot+13]=p.h
   matrix[slot+14]=-p.t
+  batch.bounds.center.set(p.q,p.h,-p.t)
+  if(index===0)mesh.boundingSphere.copy(batch.bounds)
+  else mesh.boundingSphere.union(batch.bounds)
   rig.setXYZW(index,p.grip,p.pitch,p.roll,id+1)
   batch.colour.array.set(colour,index*3)
 }

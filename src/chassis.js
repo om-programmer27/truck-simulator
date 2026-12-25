@@ -171,7 +171,11 @@ function powertrain(s,cfg,dt){
   const output=limp?clamp(demand,-1.6,2.2)*smooth(5,4,speed):demand
   const force=s.wrecked||s.engineOn===false?0:output*(1-.86*brake)*(1-.45*s.engineDamage)
   const overrun=paddle?(1-throttle)*.28*load*load+smooth(1,1.05,coupled/rev)*1.1:0
-  return [force,brake,resist+overrun+(limp?3*smooth(4.7,5.3,speed):0)]
+  const out=s.ride.propulsion
+  out.drive=force
+  out.brake=brake
+  out.resistance=resist+overrun+(limp?3*smooth(4.7,5.3,speed):0)
+  return out
 }
 
 // Forces in the wheel frame, divided by vehicle mass (m/s²). Each contact
@@ -193,7 +197,7 @@ function tire(w,request,flex,slide,capacity,priority,modulation,lock){
 // pressure and drive torque to the planted wheel, retaining the inside
 // wheel's own braking and combined slip limits. The contact split excludes
 // ordinary cornering weight transfer, which the yaw model already sees.
-function axle(l,r,request,alpha,capacity,corner,priority,modulation,lock,braking,diffLock=false){
+function axle(out,l,r,request,alpha,capacity,corner,priority,modulation,lock,braking,diffLock=false){
   const left=l.load*l.grip,right=r.load*r.grip
   const use=smooth(.41,.881,abs(request)/(capacity*(left+right)))
   let share=diffLock?.5:mix(.5,left/(left+right),use)
@@ -208,7 +212,10 @@ function axle(l,r,request,alpha,capacity,corner,priority,modulation,lock,braking
   const shortfall=abs(request-x)
   const loss=shortfall>.01?clamp(shortfall/max(1,abs(request)),0,1):0
   const split=l.fx-r.fx-x*use*(l.load-r.load)/(l.load+r.load)
-  return [x,y,loss,split,abs(x)>.001?l.fx/x:share,use]
+  out.x=x;out.y=y;out.loss=loss;out.split=split
+  out.share=abs(x)>.001?l.fx/x:share
+  out.use=use
+  return out
 }
 
 export function resetChassis(s){
@@ -272,7 +279,7 @@ export function stepChassis(s,input,dt){
   const weightF=clamp(cfg.front-aft/g-transfer,.20,.78)
   const lateralTransfer=clamp(abs(s.ay)/GRAVITY*.068,0,.14)
   const ride=sampleRide(s,cfg,dt,speed,cy,sy,weightF,g)
-  const [drive,brake,resistance]=powertrain(s,cfg,dt)
+  const {drive,brake,resistance}=powertrain(s,cfg,dt)
   const capacity=coefficient*g*(1-lateralTransfer)
   const front=capacity*ride.front,rear=capacity*ride.rear,grip=front+rear
   const a=cfg.wb*(1-cfg.front),b=cfg.wb*cfg.front
@@ -326,9 +333,9 @@ export function stepChassis(s,input,dt){
   // under full braking. Wet surfaces need a larger margin.
   const modulation=1-brake*(.058+.074*wet)
   const [fl,fr,rl,rr]=ride.wheels
-  const [fx0,fy0,lossF,splitF,shareF,frontUse]=axle(fl,fr,driveF-dir*stopF,frontSlip,
+  const {x:fx0,y:fy0,loss:lossF,split:splitF,share:shareF,use:frontUse}=axle(ride.frontForces,fl,fr,driveF-dir*stopF,frontSlip,
     capacity,cfg.corner,priority,modulation,0,stopF>abs(driveF),false)
-  const [fx1,fy1,lossR,splitR,shareR,rearUse]=axle(rl,rr,driveR-dir*stopR,rearSlip,
+  const {x:fx1,y:fy1,loss:lossR,split:splitR,share:shareR,use:rearUse}=axle(ride.rearForces,rl,rr,driveR-dir*stopR,rearSlip,
     capacity,cfg.corner*1.12,rearPriority*(1-s.hand),modulation,s.hand,serviceR>abs(driveR),!!s.diffLock)
   const fx=fx0*cd-fy0*sd,fy=fy0*cd+fx0*sd
   const ax=fx+fx1, ay=fy+fy1

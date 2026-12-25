@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FramePacer,resolutionDelta} from '../src/pacing.js'
+import {FrameMeter,FramePacer,resolutionDelta} from '../src/pacing.js'
+test('The live meter counts only presented frames, smooths stalls and forgets pauses',()=>{
+  const meter=new FrameMeter(),pacer=new FramePacer()
+  let fps
+  for(let i=0;i<=240;i++){
+    const now=i*1000/120
+    if(pacer.present(now,30))fps=meter.sample(now)
+  }
+  assert.equal(Math.round(fps),30)
+  fps=meter.sample(2300)
+  assert(fps>3.33&&fps<30)
+  meter.reset()
+  assert.equal(meter.sample(12000),0)
+  assert.equal(Math.round(meter.sample(12000+1000/60)),60)
+})
 test('The limiter retains the native frame cadence on slow screens and corrects drift at high refresh',()=>{
   const p=new FramePacer()
   for(const limit of [60,0,30])for(const frequency of [21,29,30,45,59.94,60,75,90,120,144,165,240]){

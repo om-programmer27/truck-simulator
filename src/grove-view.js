@@ -35,7 +35,8 @@ function prepare(host,id){
   mesh.renderOrder=host.renderOrder
   mesh.count=0
   host.parent.add(mesh)
-  return {mesh,host,id,box:envelope(host.geometry,id),old:new Uint16Array(count)}
+  return {mesh,host,id,box:envelope(host.geometry,id),old:new Uint16Array(count),
+    matrixRange:{start:0,count:0},colourRange:{start:0,count:0}}
 }
 
 function intersects(planes,eye,box,m,k){
@@ -97,11 +98,14 @@ function write(batch,view,eye,planes,changed){
     col[i*3+1]=src[entry*3+1]
     col[i*3+2]=src[entry*3+2]
   }
-  for(const field of [mesh.instanceMatrix,mesh.instanceColor]){
-    field.clearUpdateRanges()
-    field.addUpdateRange(0,field.itemSize*size)
-    field.needsUpdate=true
-  }
+  upload(mesh.instanceMatrix,batch.matrixRange,size)
+  upload(mesh.instanceColor,batch.colourRange,size)
+}
+function upload(field,range,size){
+  field.clearUpdateRanges()
+  range.count=field.itemSize*size
+  field.updateRanges.push(range)
+  field.needsUpdate=true
 }
 
 export class GroveView{

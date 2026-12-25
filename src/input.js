@@ -72,13 +72,6 @@ export class Input {
   read(){
     const {app,values:v}=this
     v.turn=v.throttle=v.brake=v.hand=v.look=v.back=v.horn=0
-    const apply=type=>{
-      if(type==='left')v.turn--
-      else if(type==='right')v.turn++
-      else if(type==='lookLeft')v.look--
-      else if(type==='lookRight')v.look++
-      else if(type)v[type]=1
-    }
     let pad
     // A denied Gamepad API in an embedded browser must not block keys.
     if(this.readPads)try{pad=navigator.getGamepads?.()}catch{this.readPads=false}
@@ -116,7 +109,14 @@ export class Input {
       break
     }
     this.feedback.attach(app.prefs.vibration&&this.controller&&!app.menu.page?this.pad:null)
-    for(const code of this.keys)apply(directions[code])
+    for(const code of this.keys){
+      const type=directions[code]
+      if(type==='left')v.turn--
+      else if(type==='right')v.turn++
+      else if(type==='lookLeft')v.look--
+      else if(type==='lookRight')v.look++
+      else if(type)v[type]=1
+    }
     this.deck.read(v)
     v.turn=clamp(v.turn,-1,1)
     v.look=clamp(v.look,-1,1)

@@ -44,7 +44,7 @@ export class Glance{
     // Near the barrier, climb over the car instead of putting the camera
     // through an embankment. The elevation limit fits below tunnel lamps.
     const lift=sqrt(Math.max(0,4.02**2-radius*radius))
-    const height=clamp(Math.max(y,lift+.69),y,4.76)
+    const height=Math.min(4.76,Math.max(y,lift+.69))
     cam.position.copy(center)
     cam.position.x-=sin(a+angle)*radius
     cam.position.z+=cos(a+angle)*radius

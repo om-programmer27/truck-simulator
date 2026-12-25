@@ -215,8 +215,12 @@ export function cruiseControls(s,dt){
   const deficit=s.cruiseTarget-s.vel
   const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)
   // A stationary obstacle needs a true stop while the passing lane is busy.
-  if(s.cruiseTarget<.38&&s.vel<.85)return {turn:correction,throttle:0,brake:.32,hand:0}
-  return {turn:correction,throttle:clamp(.24+deficit*.361,0,1),brake:clamp(-deficit*.178,0,.436),hand:0}
+  const stop=s.cruiseTarget<.38&&s.vel<.85
+  const input=s.cruiseInput??={hand:0}
+  input.turn=correction
+  input.throttle=stop?0:clamp(.24+deficit*.361,0,1)
+  input.brake=stop?.32:clamp(-deficit*.178,0,.436)
+  return input
 }
 function moveCar(t,dt){
   const oldHeading=heading(t.d)
@@ -308,5 +312,15 @@ export function updateTraffic(s,dt){
       t.passed=true;s.passes++;s.event('pass',abs(s.l-t.l))
     }
   }
-  near.sort((a,b)=>abs(a.d-s.d)-abs(b.d-s.d))
+  // Small local list. Keep equal distances stable and avoid a sort
+  // callback and temporary array at every physics substep.
+  for(let i=1;i<near.length;i++){
+    const car=near[i],distance=abs(car.d-s.d)
+    let j=i
+    while(j>0&&abs(near[j-1].d-s.d)>distance){
+      near[j]=near[j-1]
+      j--
+    }
+    near[j]=car
+  }
 }

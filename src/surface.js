@@ -92,7 +92,7 @@ vec2 footprintAt(vec2 v,vec2 back){
 float undercarriage(vec2 q,float start,float end,vec2 axle,float track){
   float body=length(max(vec2(q.x-.82,max(start-q.y,q.y-end)),0.));
   float tyre=length(max(vec2(abs(q.x-track)-.135,min(abs(q.y-axle.x),abs(q.y-axle.y))-.11),0.));
-  return (1.-.68*(1.-smoothstep(.04,.93,body)))*(.21+.79*smoothstep(.0,.32,tyre));
+  return (.29+.71*smoothstep(.04,1.08,body))*(.18+.82*smoothstep(.0,.34,tyre));
 }
 float truckContact(vec2 point){
   vec2 cab=point-playerPos.xz,box=point-trailerFrame.xy;
@@ -179,7 +179,10 @@ void main(){
   base-=top.a*.131;
   // Worn thermoplastic paint with antialiased edges and intermittent centre line.
   float fw=max(.002,fwidth(coord.x));
-  float broken=1.-smoothstep(1.692,1.72+fwidth(d),abs(mod(d+5.,9.)-4.5));
+  // Centre the filter on the dash end. A one-sided footprint lengthens
+  // every dash as it recedes and eventually joins the entire line.
+  float alongAA=min(2.75,.5*fwidth(d));
+  float broken=1.-smoothstep(1.692-alongAA,1.72+alongAA,abs(mod(d+5.,9.)-4.5));
   float x=lane+grain*.008;
   float edge=1.-smoothstep(.049-fw*.52,.06+fw*.54,abs(x-3.937));
   float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);

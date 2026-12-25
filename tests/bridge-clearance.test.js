@@ -42,6 +42,16 @@ function checkGrid(geometry,sections){
   }
 }
 
+test('Both gorge banks stay 25–40 m below every deck, including the ridge transition',()=>{
+  for(const [start,end] of bridges)for(let d=start;d<=end;d+=2){
+    const deck=roadPoint(d).y
+    for(let l=-32;l<=66;l+=2){
+      const depth=deck-terrainHeight(d,l)
+      assert(depth>=25&&depth<=40,`depth ${depth} at ${d}, ${l}`)
+    }
+  }
+})
+
 for(const [start,end] of bridges)test('Bridge clearance through both approaches at '+start+' m',()=>{
   const a=start-bridgeApproach,b=end+bridgeApproach
   const sections=[]

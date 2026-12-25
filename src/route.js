@@ -244,7 +244,6 @@ export function terrainHeight(d,l){
   }
   const a=Math.max(0,Math.abs(l)-PAVE)
   const rocky=(noise(d/21,l/9)+.55*noise(d/7,l/3)+.2*noise(d/2,l/1.26))*Math.min(3.1,.07+a*.128)
-  const viaduct=blend(d,bridges,24)
   const village=blend(d,towns,32)
   const wood=blend(d,forests,76)
   const cliff=blend(d,tunnels,35)
@@ -274,16 +273,7 @@ export function terrainHeight(d,l){
     height=mix(height,.01+rocky*.11-Math.max(0,a-14)*1.17,village*.78)
     height=mix(height,Math.max(0,a-.33)*1.41+rocky+11*smooth(.8,8,a),cliff)
   }
-  const y=altitude(d)+gradeBias-.038+smooth(0,.84,a)*height+drift(d,l)
-  // The cut under a bridge is full width beneath the deck. Farther
-  // out, gullies meet it at oblique angles. Keep the abutments fixed.
-  const west=smooth(10,32,-l)
-  let notch=viaduct
-  if(west&&ranges(d,bridges,56)){
-    const swale=blend(d,bridges,39+12*noise(d*.038,l*.147))
-    notch=mix(viaduct,swale,west)
-  }
-  let final=mix(y,Math.min(-3,y-51),notch)
+  let final=altitude(d)+gradeBias-.038+smooth(0,.84,a)*height+drift(d,l)
   if(l>4.23&&l<17&&stationGap(d)<56){
     // Cut the bank behind the pumps. Keep the forest stream below the deck.
     const apron=altitude(d)+gradeBias-.00117*l*l-.12
@@ -297,6 +287,24 @@ export function terrainHeight(d,l){
     final=ridge(d,l,mix(final,far,smooth(25,84,l)))
   }
   if(l< -29)final-=(-(l+29)/54)*Math.max(0,final+5)*.81
+  // Cut AFTER ridge and terrace generation. Refer both banks to the
+  // deck, never to the summit. The downhill shore inherits the -32 m
+  // edge above. Keep one coarse survey row clear beyond each joint.
+  const span=ranges(d,bridges,390)
+  if(span){
+    const x=Math.abs(l),gap=Math.max(span[0]-d,d-span[1])
+    const spread=smooth(8,100,x)
+    const mouth=bridgeApproach+4+262*spread+100*smooth(40,330,x)
+    const cut=smooth(mouth,10+62*spread,gap)
+    if(cut>0){
+      const floor=altitude(d)-34+3.5*noise(d/48,l/27)+1.5*noise(d/13,l/8)
+      // On hairpins the far flank is directly in the driver's sightline.
+      // Carry the cut through the skyline mesh as rolling foothills, so
+      // the original alpine summit cannot become a wall across the bend.
+      const rise=smooth(76,468,x)*(48+28*noise(d/102,l/88)+12*noise(d/42,l/69))
+      final=mix(final,floor+rise,cut)
+    }
+  }
   return clearBridge(d,l,final)
 }
 export function groundPoint(d,l,h=0){

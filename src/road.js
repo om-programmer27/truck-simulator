@@ -303,14 +303,26 @@ export function roadData(start){
 // Keep both ends of each strip aligned across 80 m packet boundaries.
 // Reflection views can skip intermediate survey rows and every second
 // bank column. Reuse the original attributes and switch index ranges.
-function reducedGrid(packet,columns,panels,step,across){
+function reducedGrid(packet,columns,panels,step,across,join=false){
   const rows=packet.position.length/(3*columns*panels)
   if(!Number.isInteger(rows)||rows<2)return
-  const full=packet.index.length
-  if(full!==panels*(rows-1)*(columns-1)*6)return
+  if(packet.index.length!==panels*(rows-1)*(columns-1)*6)return
+  const seam=join?(rows-1)*6:0
+  const full=packet.index.length+seam
   const count=panels*Math.ceil((rows-1)/step)*Math.ceil((columns-1)/across)*6
-  const indices=new packet.index.constructor(full+count)
+  const indices=new packet.index.constructor(full+count+seam)
   indices.set(packet.index)
+  // Beneath a raised deck the inner edges are exposed. Close the valley
+  // floor with the same vertices in both the main and reflected grids.
+  if(join){
+    let j=packet.index.length
+    for(let y=0;y<rows-1;y++){
+      const a=(y+1)*columns-1,b=(rows+y)*columns
+      indices[j++]=a;indices[j++]=b;indices[j++]=a+columns
+      indices[j++]=b;indices[j++]=b+columns;indices[j++]=a+columns
+    }
+    indices.copyWithin(full+count,packet.index.length,full)
+  }
   let i=full
   for(let p=0;p<panels;p++)for(let y=0;y<rows-1;y+=step){
     const start=(p*rows+y)*columns
@@ -321,11 +333,12 @@ function reducedGrid(packet,columns,panels,step,across){
       indices[i++]=start+right;indices[i++]=end+right;indices[i++]=end+x
     }
   }
-  return indices
+  return {indices,full}
 }
 
 export function corridor(start,materials,data=roadData(start)){
   const g=new T.Group()
+  g.userData.start=start
   g.name='Strada • '+start+' m'
   for(const {name,packet} of data){
     const geometry=new T.BufferGeometry()
@@ -342,12 +355,12 @@ export function corridor(start,materials,data=roadData(start)){
       g.userData.worksCount=packet.far
       g.userData.worksFull=packet.index.length
     }
-    const grid=name==='hill'?reducedGrid(packet,cuts.length,2,2,2):
+    const grid=name==='hill'?reducedGrid(packet,cuts.length,2,2,2,ranges(start+CHUNK/2,bridges,CHUNK/2+28)):
       name==='stream'?reducedGrid(packet,19,1,4,3):null
     if(grid){
-      const full=geometry.userData.full=packet.index.length
-      geometry.setIndex(new T.BufferAttribute(grid,1))
-      geometry.setDrawRange(0,full)
+      geometry.userData.full=grid.full
+      geometry.setIndex(new T.BufferAttribute(grid.indices,1))
+      geometry.setDrawRange(0,grid.full)
       g.userData[name]=geometry
     }else if(packet.contour){
       const index=new packet.index.constructor(packet.index.length+packet.contour.length)
