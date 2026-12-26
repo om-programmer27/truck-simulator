@@ -1,4 +1,5 @@
-import {clamp,roadPoint,heading,LENGTH,CHUNK} from './route.js'
+import {bay,tractorZone} from './freight.js'
+import {clamp,roadPoint,heading,LENGTH,CHUNK,yard,yardBoundary,smooth} from './route.js'
 
 const TAU=Math.PI*2
 const gold='#ffc353'
@@ -36,7 +37,9 @@ export function compass(canvas,chart){
   let index,track
   return (s,k)=>{
     const d=s.d,pos=roadPoint(d,s.l),a=heading(d)+s.camYaw*.42
-    const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)
+    const terminal=s.contract&&d>yard.entry-300
+    const target=terminal?(s.trailer.attached?bay:tractorZone):null
+    const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)+(terminal?1.14*smooth(yard.entry-60,yard.start,d):0)
     const rc=Math.cos(a),rs=Math.sin(a)
     const tile=Math.floor(d/CHUNK)
     if(tile!==index){
@@ -59,15 +62,27 @@ export function compass(canvas,chart){
     c.strokeStyle='#11191ed6';c.lineWidth=7.6/scale;c.stroke(track)
     c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(track)
     c.restore()
+    if(terminal){
+      c.beginPath()
+      for(const [l,t] of yardBoundary.slice(1,-1))c.lineTo(...projection(t,l))
+      c.closePath()
+      c.fillStyle='#80939e88';c.fill()
+      c.strokeStyle='#d0dae2';c.lineWidth=1.1;c.stroke()
+    }
     c.beginPath()
+    const destination=terminal?yard.entry:LENGTH
     for(let i=0;i<111;i++){
       const t=d+i*5
-      if(t>=LENGTH)break
+      if(t>=destination)break
       const [x,y]=projection(t)
       c.lineTo(x,y)
       if(y< -135)break
     }
-    if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
+    if(terminal){
+      if(d<yard.entry)c.lineTo(...projection(yard.entry))
+      if(d<yard.start)c.lineTo(...projection(yard.start,bay.l))
+      if(d<bay.d)c.lineTo(...projection(bay.d,bay.l))
+    }else if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
     c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
     c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     for(const t of s.nearby){
@@ -83,10 +98,10 @@ export function compass(canvas,chart){
       c.fillStyle='#12272a';c.strokeStyle='#a5fbff';c.lineWidth=1.48;c.fill();c.stroke()
     }
     if(k-d<598){
-      const [x,y]=projection(k)
+      const [x,y]=target?projection(target.d,target.l):projection(k)
       c.save();c.translate(x,y);c.rotate(Math.PI/4)
       c.fillStyle='#11191e';c.fillRect(-6,-6,12,12)
-      c.fillStyle=k===LENGTH?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)
+      c.fillStyle=target===tractorZone?'#37e6ff':k===LENGTH?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)
       c.fillStyle='#11191e';c.fillRect(-1.9,-1.9,3.8,3.8)
       c.restore()
     }

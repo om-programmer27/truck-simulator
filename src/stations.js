@@ -73,7 +73,7 @@ export function fuelMarkers(){
   const fascia=decal(1024,96,c=>{
     c.fillStyle='#082936';c.fillRect(0,0,1024,96)
     c.fillStyle='#59ffae';c.font='bold 68px Arial';c.fillText('DIESEL',670,74)
-    c.fillStyle='#f1fffa';c.fillText('STRADA',82,74)
+    c.fillStyle='#f1fffa';c.font='bold 42px Arial';c.fillText('TRUCK SIMULATOR',58,65,371)
     for(let i=0;i<3;i++)c.fillRect(464+34*i,26,17,45)
   })
   const root=new T.Group()

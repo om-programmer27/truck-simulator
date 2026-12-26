@@ -1,11 +1,11 @@
 // Keep only the current and incoming truck captures decoded.
 import {asset} from './asset.js'
 export const plates=[
-  [1,'Volvo FH16 750 • 30T Articulated','Alpine Pass → Porto Stella',.30],
-  [2,'Volvo FH16 750 • 12-Speed','Misty Pine Forest → Val di Rocca',.32],
-  [3,'Volvo FH16 750 • 30T Articulated','Canyon Viaduct → Costa d’Oro',.26],
-  [4,'Volvo FH16 750 • 12-Speed','Coastal Harbor → Porto Stella',.5],
-  [5,'Volvo FH16 750 • Night Cab','Coastal Tunnel → Porto Stella',.45]
+  [1,'30-tonne articulated haul','Alpine Pass → Porto Stella',.30],
+  [2,'12-speed diesel tractor','Misty Pine Forest → Val di Rocca',.32],
+  [3,'30-tonne articulated haul','Canyon Viaduct → Costa d’Oro',.26],
+  [4,'12-speed diesel tractor','Coastal Harbor → Porto Stella',.5],
+  [5,'European cab-over inspired interior','Coastal Tunnel → Porto Stella',.45]
 ]
 const key='strada-freight-plates'
 export function showPlates(loader){

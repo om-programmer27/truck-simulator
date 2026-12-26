@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {TRUCK} from './truck-spec.js'
-import {LENGTH,STAGE} from './route.js'
+import {LENGTH,STAGE,yard} from './route.js'
 import {biomeVertex} from './biomes.js'
 import {highland} from './crinale.js'
 import {alpineSurface} from './alpine.js'
@@ -157,7 +157,9 @@ void main(){
   float large=(top.r-.5)*.55+(shape.z-.5)*.45;
   float grain=large+fine;
   float shoulder=smoothstep(3.63,4.52,lane+.19*grain);
-  float sideGutter=smoothstep(3.85,4.334,lane+grain*.07);
+  float depot=smoothstep(4.585,5.8,coord.x);
+  shoulder*=1.-depot;
+  float sideGutter=smoothstep(3.85,4.334,lane+grain*.07)*(1.-depot);
   float laneWear=.5+.5*sin(lane*3.59+.3+shape.x*.49);
   float wear=smoothstep(.03,1.,laneWear)*smoothstep(.19,.62,lane)*(1.-shoulder);
   float inside=max(paint.r,max(paint.g,paint.b));
@@ -185,6 +187,7 @@ void main(){
   float broken=1.-smoothstep(1.692-alongAA,1.72+alongAA,abs(mod(d+5.,9.)-4.5));
   float x=lane+grain*.008;
   float edge=1.-smoothstep(.049-fw*.52,.06+fw*.54,abs(x-3.937));
+  if(coord.x>0.&&d>=${yard.entry}.&&d<${yard.exit}.)edge*=step(1.6,mod(d,3.));
   float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);
   float lines=max(edge,stripe*broken);
   lines*=smoothstep(-.44,-.16,fine+.41*large-top.a*.57);
@@ -232,7 +235,13 @@ void main(){
   }
   float seal=1.-smoothstep(.006,.015,abs(x-4.106));
   base*=1.-.15*seal;
-  float occlusion=1.-.44*smoothstep(3.96,4.588,lane)-.109*shoulder;
+  float occlusion=1.-.44*smoothstep(3.96,4.588,lane)*(1.-depot)-.109*shoulder;
+  // Broad overlapping pools from the two rows of terminal floodlights.
+  if(coord.x>4.585&&d>=${yard.entry}.&&d<=${yard.end}.){
+    float dx=min(abs(coord.x-32.),abs(abs(coord.x-31.)-20.));
+    float dz=abs(abs(d-${LENGTH}.)-29.);
+    amb+=vec3(.36,.41,.46)*dusk*smoothstep(4.585,14.,coord.x)*exp(-.0045*(dx*dx+dz*dz));
+  }
   float ao;
   vec3 artificial=localLight(P,playerPos,playerDir,brakePower,lampsOn,grain,lampOutput[0],ao);
   ao=truckContact(P.xz);

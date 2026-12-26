@@ -28,7 +28,7 @@ Take a loaded semi from Alpine switchbacks to the freight docks of Porto Stella.
 | Alpine Timber Load | 18 t | €2,400 |
 | Heavy Industrial Turbine | 30 t | €4,200 |
 
-Cargo condition and docking accuracy add to the payout. For the turbine, accelerate in Low range and engage the Jake brake while coasting above 10 km/h at least once. At Porto Stella, pull past Bay 01, reverse into the marked space, and uncouple once aligned. Move the tractor into the marked truck parking space, stop below 1 km/h, and press **Enter** to shut down and complete the delivery.
+Cargo condition and docking accuracy add to the payout. For the turbine, accelerate in Low range and engage the Jake brake while coasting above 10 km/h at least once. Turn right into Porto Stella Harbor Freight Terminal just before the 9 km finish. Pull past **BAY 01**, reverse into the marked space, stop and press **T** to uncouple. Drive across the yard to the cyan **Truck Parking** slot. Stop inside the lines and press **E** or **Enter** to switch off the engine and complete the delivery.
 
 Refuel at **3.466 km** or **7.000 km**. Stop in the green zone below 2 km/h and press **F** to operate the pump. Diesel costs €1 per started 2% of tank capacity. The garage also offers refueling, engine tunes, heavy-duty air brakes, a stronger retarder, and cab paint. Fuel, earnings, and upgrades are stored in the browser.
 

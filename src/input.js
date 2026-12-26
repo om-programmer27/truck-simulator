@@ -1,3 +1,4 @@
+import {tractorInside} from './freight.js'
 import {clamp} from './route.js'
 import {TouchDeck} from './touch.js'
 import {Feedback} from './feedback.js'
@@ -37,6 +38,8 @@ export class Input {
       if(!e.repeat)unlock()
       if(app.menu.page){
         if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
+      }else if(code==='KeyE'&&app.state.contract&&app.state.trailer.parked&&tractorInside(app.state)){
+        if(!e.repeat)app.action('ignition')
       }else if(directions[code]){
         // A quick tap can start and end between two physics frames.
         if(app.state.autopilot&&['left','right','brake','hand','throttle'].includes(directions[code])){

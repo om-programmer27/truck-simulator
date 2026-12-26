@@ -1,5 +1,5 @@
 import {Euler,Quaternion,Vector3} from 'three'
-import {bank,clamp,grade,heading,roadPoint,TAU} from './route.js'
+import {pavementBank,clamp,pavementGrade,heading,pavementPoint,TAU} from './route.js'
 import {TRUCK} from './truck-spec.js'
 
 const {rear:pinZ,fifthWheelHeight:height,trailerAxles,radius,maxArticulation}=TRUCK
@@ -16,8 +16,8 @@ export function newTrailer(cargoMass=0){
 // of the chassis-mounted plate. Store a world transform when the jaws open.
 function hitch(s){
   const yaw=heading(s.d)+s.yaw
-  rotation.setFromEuler(euler.set(Math.atan(grade(s.d)),-yaw,Math.atan(bank(s.d)),'YXZ'))
-  roadPoint(s.d,s.l,.009-.00117*s.l*s.l,pin)
+  rotation.setFromEuler(euler.set(Math.atan(pavementGrade(s.d,s.l)),-yaw,Math.atan(pavementBank(s.d,s.l)),'YXZ'))
+  pavementPoint(s.d,s.l,.009,pin)
   pin.add(offset.set(0,height,pinZ).applyQuaternion(rotation))
   return yaw
 }

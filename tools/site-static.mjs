@@ -5,6 +5,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {buildPacks} from './site-packs.mjs'
+import {noticeComment,noticeFiles} from './license-notices.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const input=path.resolve(root,'dist')
 const worker=process.argv[3]==='worker'
@@ -19,26 +20,28 @@ const url=new URL(process.argv[2])
 assert(url.hostname.endsWith('.chatgpt.site')&&url.protocol==='https:'&&url.pathname==='/')
 await mkdir(dist,{recursive:true})
 const html=await readFile(path.join(input,'index.html'),'utf8')
-const license=await readFile(path.join(root,'node_modules','three','LICENSE'),'utf8')+'\nQR Code Generator\n'+await readFile(path.join(root,'QR-LICENSE.txt'),'utf8')
 const {manifest:packs,content,markup}=await buildPacks(input)
 const lines=[
   ...markup,
   '<meta name="referrer" content="no-referrer">',
-  '<meta name="description" content="Take the wheel on a 24 km drive from an alpine lake to the Italian coast. Three sports cars, six stages, time trials and racing.">',
   '<meta property="og:type" content="website">',
-  '<meta property="og:title" content="Strada — Passo Sera">',
-  '<meta property="og:description" content="Drive the 24 km mountain road to Punta Stella in your browser.">',
+  '<meta property="og:title" content="TRUCK SIMULATOR — HEAVY HAUL EDITION">',
+  '<meta property="og:description" content="Haul freight across a 9 km mountain route to Porto Stella in your browser.">',
   '<meta property="og:url" content="'+url.origin+'/">',
   '<meta property="og:image" content="'+url.origin+'/strada.png">',
   '<meta property="og:image:width" content="1440">',
   '<meta property="og:image:height" content="810">',
   '<meta property="og:image:alt" content="Corsa 6S in the morning light on the forest road">',
   '<meta name="twitter:card" content="summary_large_image">',
-  '<!-- Three.js\n'+license+'\n-->'
+  noticeComment()
 ]
 const page=html.replace('</head>','  '+lines.join('\n  ')+'\n</head>')
 assert(page.includes('<canvas id="world"')&&page.includes('og:image'))
 const keep=new Set()
+for(const file of noticeFiles){
+  await copyFile(path.join(input,file),path.join(dist,file))
+  keep.add(file)
+}
 for(const dir of ['assets','models','sound','surface','loading']){
   await mkdir(path.join(dist,dir),{recursive:true})
   const names=await readdir(path.join(input,dir))

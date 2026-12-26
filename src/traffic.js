@@ -3,7 +3,7 @@ import {resetRace,stepRace} from './race.js'
 import {paint,trafficSpecs} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {yard,LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
@@ -203,7 +203,7 @@ function cruisePlan(s){
     target=min(target,max(0,leadSpeed+(gap-margin)*.536))
     target=min(target,sqrt(max(0,(gap-10)*4.4+leadSpeed**2)))
   }
-  if(s.contract)target=min(target,sqrt(max(0,(LENGTH-s.d-24)*2.45)))
+  if(s.contract)target=min(target,sqrt(max(0,(yard.entry-s.d)*2.45)))
   s.cruiseTarget=target
 }
 export function cruiseControls(s,dt){

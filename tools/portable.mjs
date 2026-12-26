@@ -3,6 +3,7 @@
 import {mkdir,readFile,open,readdir,rename} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 import {extname} from 'node:path'
+import {noticeComment} from './license-notices.mjs'
 
 const folder=process.env.CANDIDATE?'temp/candidate':'play'
 await mkdir(folder,{recursive:true})
@@ -11,7 +12,6 @@ const modulePath=html.match(/<script[^<>]*src="\.\/(assets\/[^"]+?\.js)"/)?.[1]
 const stylesPath=html.match(/<link[^<>]*href="\.\/(assets\/[^"]+?\.css)"/)?.[1]
 if(!modulePath||!stylesPath)throw Error('Missing production files. Run the Vite build first.')
 const css=await readFile('dist/'+stylesPath,'utf8')
-const licence=await readFile('node_modules/three/LICENSE','utf8')+'\nQR Code Generator\n'+await readFile('QR-LICENSE.txt','utf8')
 // The first plate is visible even as the browser parses the offline archive.
 const poster='data:image/png;base64,'+(await readFile('dist/loading/truck-1.png')).toString('base64')
 const initial=html.replace(/src="\.?\/loading\/truck-1\.png"/,'src="'+poster+'"').replace(/<script[^<>]*src="\.\/assets\/[^"]+?\.js"><\/script>/,'')
@@ -29,7 +29,7 @@ order.push('Truck.glb',modulePath)
 const temporary=folder+'/Strada.partial'
 const handle=await open(temporary,'w')
 try{
-  await handle.writeFile(initial+'\n<!-- Three.js\n'+licence+'\n-->\n')
+  await handle.writeFile(initial+'\n'+noticeComment()+'\n')
   for(const name of order){
     const type=kinds[extname(name)]||'application/octet-stream'
     let contents=await readFile('dist/'+name)

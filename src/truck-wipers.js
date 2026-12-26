@@ -1,7 +1,7 @@
 ﻿import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Dimensions in the plane of the Volvo glass, shared with the rain mask.
+// Dimensions in the plane of the cab windshield, shared with the rain mask.
 export const screen={width:2.24,height:1.031,y:2.645,z:-3.531,rake:Math.atan(.29)}
 export const bladeSpec={tip:.748,heel:.084,offset:.103,arc:1.43,mount:.029}
 const normal=new T.Vector3(0,-Math.sin(screen.rake),Math.cos(screen.rake))

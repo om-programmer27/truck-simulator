@@ -3,7 +3,7 @@ import {forecourt} from './route.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
-import {altitude,bank,bridges,clamp,grade,mix,noise,ranges,smooth} from './route.js'
+import {bridges,clamp,mix,noise,ranges,smooth,onApron,pavement,pavementGrade,pavementBank,yardEntrance} from './route.js'
 import {TRUCK} from './truck-spec.js'
 
 const {abs,exp,max,min}=Math
@@ -101,12 +101,6 @@ function split(left,right,total){
   return 2*left.load*right.load*(left.grip-right.grip)/((left.load+right.load)*total)
 }
 
-// The pavement is a height field in route coordinates. A vertical ray hits
-// the same crowned strip as roadData, including on unstreamed road chunks.
-function pavement(d,l){
-  return altitude(d)+l*bank(d)-.00117*l*l
-}
-
 // Called at the physics rate, once per substep. wheel.load is a fraction
 // of the current total normal force. ride.front/rear are friction-weighted
 // fractions of that same force. All heights, travel and distances are m.
@@ -115,7 +109,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   impactResponse(ride,cfg,dt)
   weightF=clamp(weightF+ride.frontShock,.172,.84)
   const bridge=ranges(s.d,bridges,TRUCK.tail)
-  const centre=pavement(s.d,s.l),slope=grade(s.d),cant=bank(s.d)
+  const centre=pavement(s.d,s.l),slope=pavementGrade(s.d,s.l),cant=pavementBank(s.d,s.l)
   const wet=s.wetness*(1-.64*s.lamps)
   const sampler=wet>0&&typeof s.sampleWater==='function'?s.sampleWater:null
   const loss=.016+.073*smooth(7,47,speed)+.012*s.rain
@@ -146,7 +140,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     // truck. Only the nearer tread touches a line, stud or shoulder.
     const lane=abs(l),twin=i<2?0:.172*abs(i<4?cy:cy*ca+sy*sa)
     const apron=l>0?5*forecourt(d):0
-    w.shoulder=smooth(3.71+apron,4.36+apron,lane+twin)
+    w.shoulder=onApron(d,l)||l>0&&yardEntrance(d)?0:smooth(3.71+apron,4.36+apron,lane+twin)
     const dash=abs(((d+5)%9+9)%9-4.5)
     w.paint=1-smooth(.019,.151,abs(abs(lane-3.937)-twin))+
       (1-smooth(.019,.151,abs(lane-twin)))*(1-smooth(1.63,1.78,dash))

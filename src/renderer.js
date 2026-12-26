@@ -56,7 +56,7 @@ import {ChaseRig} from './chase.js'
 import {loadStella} from './stella.js'
 import {loadingBay} from './loading-bay.js'
 import {fuelMarkers} from './stations.js'
-import {stationGap} from './route.js'
+import {stationGap,onApron,pavementPoint,pavementGrade,pavementBank} from './route.js'
 import {bay} from './freight.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
@@ -102,8 +102,6 @@ export class Renderer {
     this.r.info.autoReset=false
     this.r.setClearColor(0x89949e)
     this.scene=new T.Scene()
-    this.bay=loadingBay()
-    this.scene.add(this.bay.mesh)
     this.fuelMarkers=fuelMarkers()
     this.scene.add(this.fuelMarkers)
     // Transform dynamic objects once, then reuse the results for every
@@ -207,6 +205,8 @@ export class Renderer {
     this.scene.add(this.wingTrailer)
     this.scene.add(villages.root,bridges.root,basin.root,this.cockpit.root,tunnels.root,funivia.root,stella.root)
     this.materials=surfaceMaterials(this.u)
+    this.bay=loadingBay(this.materials)
+    this.scene.add(this.bay.mesh)
     this.palms=new PalmView(this.stage,this.materials.hard)
     this.nature=new Nature(habitat,this.u,this.landscape,relief,strata,bankBeds)
     this.nature.view=this.view
@@ -363,8 +363,8 @@ export class Renderer {
   updateCar(s,shutter=false){
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
-    roadPoint(d,l,-.00117*l*l+.009,this.car.position)
-    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
+    pavementPoint(d,l,.009,this.car.position)
+    this.car.rotation.set(Math.atan(pavementGrade(d,l)),-a,Math.atan(pavementBank(d,l)),'YXZ')
     const brake=s.brakeLight??s.brake??0
     const light=headlightPower(s,this.u.dusk.value,this.u.rainCloud.value)
     s.lowBeam=light>0&&!s.highBeam
@@ -456,7 +456,7 @@ export class Renderer {
     const seated=orbit?.seat?orbit:null
     const driving=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
     cam.near=driving?.077:.222
-    const dock=s.contract?smooth(bay.d-29,bay.d,d):0
+    const dock=s.contract?smooth(bay.crawl,bay.crawl+30,d):0
     if(this.chase&&(orbit||this.camIndex!==0))this.chase.time=-Infinity
     if(cam.view?.enabled)cam.clearViewOffset()
     if(orbit&&!seated){
@@ -549,12 +549,13 @@ export class Renderer {
     this.probeMark=d
     this.u.passId.value=0
   }
-  mirror(d){
+  mirror(d,l=0){
     const u=this.u,cam=this.camera,c=this.mirrorCamera
     const dir=this.passDirection.set(Math.sin(heading(d)),0,-Math.cos(heading(d)))
     const lateral=this.passLateral.set(-dir.z,0,dir.x)
-    const normal=this.reflectionNormal.set(0,1,0).addScaledVector(dir,-grade(d)).addScaledVector(lateral,-bank(d)).normalize()
-    const plane=roadPoint(d,0,0,this.passPoint)
+    const apron=onApron(d,l)
+    const normal=this.reflectionNormal.set(0,1,0).addScaledVector(dir,-pavementGrade(d,l)).addScaledVector(lateral,-pavementBank(d,l)).normalize()
+    const plane=pavementPoint(d,apron?l:0,0,this.passPoint)
     const h=cam.position.dot(normal)-plane.dot(normal)
     c.position.copy(cam.position).addScaledVector(normal,-2*h)
     c.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(normal)
@@ -567,7 +568,7 @@ export class Renderer {
     this.visible(d,this.look.enabled||this.incident?267:this.cockpit.root.visible?155:79,267,this.adaptive)
     this.nature.selectPass(1)
     const target=this.mirrorTex
-    const rows=this.adaptive&&this.reflectionCrop!==false&&!this.look.enabled&&!this.incident?
+    const rows=!apron&&this.adaptive&&this.reflectionCrop!==false&&!this.look.enabled&&!this.incident?
       reflectionBand(this.chunks,u.mirrorVP.value,target.height):target.height
     target.scissor.set(0,0,target.width,rows)
     target.scissorTest=rows!==target.height
@@ -678,7 +679,7 @@ export class Renderer {
     }
     if(this.u.planarRoad.value&&(reframe||(schedule&1)&&this.u.damp.value>.001)){
       this.roadFrame=this.frame
-      this.mirror(d)
+      this.mirror(d,s.l)
       this.mirrorMark=d
       this.mirrorYaw=s.yaw
     }

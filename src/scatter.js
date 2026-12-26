@@ -1,6 +1,6 @@
 import {Matrix4,Quaternion,Euler,Vector3 as V} from 'three'
 import {palmSite} from './palms.js'
-import {bridgeApproach,stationGap} from './route.js'
+import {bridgeApproach,stationGap,yardClearing} from './route.js'
 import {biomeWeights} from './biomes.js'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
@@ -72,7 +72,7 @@ export function scatter(index){
     n+=STRIDE
   }
   // Protect the survey envelopes of the final promenade and the high lift.
-  const plaza=(d,l)=>l<0?d>=8882&&d<9132:d>=8947&&d<9018&&l<14||stationGap(d)<51&&l<15
+  const plaza=(d,l)=>l<0?d>=8882&&d<9132:yardClearing(d)&&l<75||stationGap(d)<51&&l<15
   function tree(d,l,id,h,a,far=false){
     if(!far&&habitat.coast&&Math.abs(l-palmSite(16*Math.round(d/16)))<2.5)return
     if(Math.abs(l)<24&&ranges(d,towns,7))return

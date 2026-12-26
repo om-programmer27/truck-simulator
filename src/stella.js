@@ -35,7 +35,17 @@ function decodeSite(buffer){
     geometry.setAttribute('normal',new T.BufferAttribute(norms,3,true))
     geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
     geometry.setAttribute('pigment',new T.BufferAttribute(tint,4))
-    geometry.setIndex(new T.BufferAttribute(new Uint16Array(buffer,pos,ni),1))
+    const indices=new Uint16Array(buffer,pos,ni)
+    // The old uphill terraces, memorial and gate pier share batches
+    // with the promenade. Keep the seaward geometry and local rotor.
+    let used=0
+    for(let i=0;i<ni;i+=3){
+      if(name!=='Rotor'&&points[indices[i]*3]>0)continue
+      indices[used++]=indices[i]
+      indices[used++]=indices[i+1]
+      indices[used++]=indices[i+2]
+    }
+    geometry.setIndex(new T.BufferAttribute(indices.subarray(0,used),1))
     geometry.computeBoundingSphere()
     batches.push({name,geometry})
     pos+=ni*2

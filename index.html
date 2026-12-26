@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#131818">
-  <title>Truck simulater — HEAVY HAUL EDITION</title>
+  <meta name="description" content="3D WebGL commercial semi-truck simulator">
+  <title>TRUCK SIMULATOR — HEAVY HAUL EDITION</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%23101820%22%2F%3E%3Cpath%20fill%3D%22%23ffbf31%22%20d%3D%22M6%205H29L28%2011H20L17%2027H10L13%2011H5Z%22%2F%3E%3C%2Fsvg%3E">
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-  <canvas id="world" aria-label="Strada driving game"></canvas>
-  <main id="hud" hidden></main>
+  <canvas id="world" aria-label="Truck Simulator driving game"></canvas>
+  <main id="hud" aria-label="Truck Simulator — Heavy Haul Edition" hidden></main>
   <div id="overlay" hidden></div>
   <div id="load">
     <div id="plates" aria-hidden="true">
@@ -26,11 +27,11 @@
       <img class="plate" alt="">
     </div>
     <div class="bootBlock">
-      <h1 class="brand">Truck <span>simulater</span></h1>
+      <h1 class="brand">TRUCK <span>SIMULATOR</span></h1>
       <p class="routeName">HEAVY HAUL EDITION</p>
     </div>
     <div class="photoNote">
-      <span id="plateName">Volvo FH16 750 &bull; 30T Articulated</span>
+      <span id="plateName">30-tonne articulated haul</span>
       <span id="platePlace">Alpine Pass &rarr; Porto Stella</span>
     </div>
     <div class="loadFooter">

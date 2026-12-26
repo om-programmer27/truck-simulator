@@ -1,7 +1,7 @@
 // Scree cones, freshly exposed layers and rolled river stones. A different
 // survey seed keeps the recorded tree and road object positions unchanged.
 import {signPocket} from './sign-sites.js'
-import {stationGap} from './route.js'
+import {stationGap,yardClearing} from './route.js'
 import {cascadeClearing} from './falls-site.js'
 import {CHUNK,TAU,blend,bridges,towns,tunnels,forests,creekExtent,creekWidth,creekHead,
   drift,random,ranges,heading,noise,smooth,clamp} from './route.js'
@@ -11,7 +11,7 @@ function protectedView(d,s){
   if(s>0&&stationGap(d)<50)return true
   if(ranges(d,bridges,28)||ranges(d,tunnels,12)||ranges(d,towns,6))return true
   if(s<0)return d>8657&&d<8890||d>1058&&d<1224||d>2198&&d<2271||d>8878&&d<9135
-  return d>2161&&d<2216||d>1264&&d<1294||d>8944&&d<9021
+  return d>2161&&d<2216||d>1264&&d<1294||yardClearing(d)
 }
 
 export function beds(index,ground,put){

@@ -19,7 +19,7 @@ export const trafficSpecs = [
 ]
 
 export const lineup = [
-  {name:'Strada Cargo 540', year:'2025', type:'13L Turbo-Diesel I6 · 6×4', power:540, weight:16500, speed:135, grip:.86, edge:1.24, tint:0, isTruck:true},
+  {name:'Cargo 540', year:'2025', type:'13L Turbo-Diesel I6 · 6×4', power:540, weight:16500, speed:135, grip:.86, edge:1.24, tint:0, isTruck:true},
   {name:'Alpino V8 730',    year:'2026', type:'16L Twin-Turbo V8 · 6×4', power:730, weight:18500, speed:145, grip:.88, edge:1.26, tint:1, isTruck:true},
   {name:'Vecchio 420',      year:'1988', type:'12L Turbo-Diesel I6 · 6×4', power:420, weight:15000, speed:125, grip:.82, edge:1.22, tint:3, isTruck:true},
 ]

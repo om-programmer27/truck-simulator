@@ -62,6 +62,18 @@ export class ChaseRig {
     cam.fov=43+narrow*16+speed*3+5*dock
     cam.rotation.set(pitch-mix(.079,.736,dock),-aim-.14*lead+.019-.045*narrow,
       (s.camRoll||0)+bank(d)*.36,'YXZ')
+    if(dock){
+      // Stay over the rig as it crosses the terminal. The usual chase
+      // boom is confined to the road and would lose a broadside tractor.
+      const across=smooth(4,14,l)*dock
+      const height=23+across*9
+      const right=Math.min(7,Math.max(0,27-l))
+      eye.x=mix(eye.x,center.x+Math.cos(a)*right-Math.sin(a)*14,dock)
+      eye.z=mix(eye.z,center.z+Math.sin(a)*right+Math.cos(a)*14,dock)
+      eye.y=mix(eye.y,center.y+height,dock)
+      cam.rotation.set(mix(cam.rotation.x,-Math.atan2(height,16),dock),mix(cam.rotation.y,-a,dock),0,'YXZ')
+      cam.fov+=5*across
+    }
     if(turn){
       cam.position.lerp(this.glanceEye,turn)
       cam.quaternion.slerp(this.glanceRotation,turn)

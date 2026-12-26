@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {stationGap,forecourt,rightKerb} from './route.js'
+import {stationGap,forecourt,rightKerb,yardEntrance,yardClearing} from './route.js'
 import {stationHardware} from './stations.js'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind,TIMBER,STONE} from './rails.js'
@@ -199,12 +199,12 @@ function fixtures(b,g,d){
         b.box(point(d,edge(d)+.09,.49),.105,.72,.105,heading(d),dark)
         b.box(point(d,edge(d)+.09,.79),.115,.12,.115,heading(d),paint,.1,.6)
       }
-    }else if(!bridge){
+    }else if(!bridge&&!yardEntrance(d)){
       const edge=b.pos.length/3
       ribbon(b,d,4.35,-.061,4.35,.086,concrete)
       ribbon(b,d,4.35,.086,4.368,.107,concrete)
       ribbon(b,d,4.368,.107,4.616,.124,concrete)
-      ribbon(b,d,4.616,.124,4.625,-.05,shoulder)
+      ribbon(b,d,4.616,.124,4.625,yardClearing(d)?-1:-.05,shoulder)
       span(b,edge,0,0)
       span(b,edge,1,2)
     }

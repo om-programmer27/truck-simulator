@@ -1,0 +1,10 @@
+TRUCK SIMULATOR — Heavy Haul Edition
+
+Built from Leon Lin's STRADA — Passo Sera, released under the MIT License.
+Original copyright (c) 2026 Leonxlnx and Strada contributors.
+Source: https://github.com/Leonxlnx/Strada
+See LICENSE for the full project license.
+
+Bundled libraries
+- Three.js, copyright 2010–2025 three.js authors. See THREE-LICENSE.txt.
+- QR Code Generator, copyright (c) 2009 Kazuhiko Arase. See QR-LICENSE.txt.

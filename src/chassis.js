@@ -3,7 +3,7 @@ import {bay} from './freight.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
-import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH,TAU} from './route.js'
+import {pavementBank,pavementGrade,onApron,clamp,curve,heading,mix,smooth,tunnelShade,LENGTH,TAU} from './route.js'
 import {TRUCK} from './truck-spec.js'
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
@@ -255,12 +255,12 @@ export function stepChassis(s,input,dt){
   // Driver demand changes immediately. Only the physical rack takes time to move.
   s.angle=auto?damp(s.angle,turn,12,dt):turn
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
-  const slope=grade(s.d)
-  const incline=bank(s.d)-.00234*s.l
+  const slope=pavementGrade(s.d,s.l)
+  const incline=pavementBank(s.d,s.l)-(onApron(s.d,s.l)?0:.00234*s.l)
   const k=curve(s.d)
   const rRoad=heading(s.d)
   const cy=cos(s.yaw),sy=sin(s.yaw)
-  const pitchGrade=(grade(s.d+2)-grade(s.d-2))*.25
+  const pitchGrade=(pavementGrade(s.d+2,s.l)-pavementGrade(s.d-2,s.l))*.25
   const vertical=clamp(1+speed*speed*pitchGrade/GRAVITY,.69,1.251)
   s.normalG=damp(s.normalG,vertical,8,dt)
   s.lamps=tunnelShade(s.d)

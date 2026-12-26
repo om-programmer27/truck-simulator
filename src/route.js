@@ -149,6 +149,37 @@ export function roadPoint(d,l=0,h=0,target=new Vector3()){
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))
 }
+// Porto Stella. Stations and lateral limits are shared by the paving,
+// clearance survey, collision edges and delivery targets.
+export const yard=Object.freeze({
+  entry:LENGTH-56,exit:LENGTH-14,start:LENGTH-32,end:LENGTH+32,
+  edge:4.585,inner:10,outer:56,flare:20,y:Math.round(altitude(LENGTH)*32)/32
+})
+// Follow the right-hand boundary in driving order. The strip behind
+// the outer wall is reserved for container stacks and mast foundations.
+export const yardBoundary=[
+  [4.385,yard.entry-20],[4.385,yard.entry],[yard.flare,yard.start],
+  [yard.outer-4,yard.start],[yard.outer-4,yard.end-1],
+  [yard.inner,yard.end-1],[yard.inner,yard.exit-6],
+  [4.385,yard.exit],[4.385,yard.end+20]
+]
+export const yardClearing=d=>d>=yard.entry-14&&d<=yard.end+18
+export const yardEntrance=d=>d>=yard.entry&&d<yard.exit
+export const onApron=(d,l)=>l>=yard.edge&&yardClearing(d)
+export function pavement(d,l){
+  const y=altitude(d)+l*bank(d)-.00117*l*l
+  return onApron(d,l)?mix(y,yard.y,smooth(yard.edge,yard.inner,l)):y
+}
+export function pavementPoint(d,l,h=0,target){
+  const p=roadPoint(d,l,0,target)
+  p.y=pavement(d,l)+h
+  return p
+}
+export const pavementGrade=(d,l)=>onApron(d,l)?
+  (pavement(d+.1,l)-pavement(d-.1,l))*5:grade(d)
+export const pavementBank=(d,l)=>onApron(d,l)?
+  (pavement(d,l+.1)-pavement(d,l-.1))*5:bank(d)
+
 export function direction(d,target=new Vector3()){
   const a=heading(d)
   return target.set(Math.sin(a),grade(d),-Math.cos(a)).normalize()
@@ -304,6 +335,12 @@ export function terrainHeight(d,l){
       const rise=smooth(76,468,x)*(48+28*noise(d/102,l/88)+12*noise(d/42,l/69))
       final=mix(final,floor+rise,cut)
     }
+  }
+  // The skyline has 10 m rows, and sidePoint stops rotating beyond
+  // 32 m. Allow for both the row pitch and the skew of the outer bank.
+  if(l>=4.235&&l<88&&d>yard.entry-28&&d<yard.end+36){
+    const cut=smooth(yard.entry-28,yard.entry-12,d)*smooth(yard.end+36,yard.end+18,d)*smooth(88,66,l)
+    final=mix(final,yard.y-.5,cut)
   }
   return clearBridge(d,l,final)
 }

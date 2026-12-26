@@ -4,7 +4,7 @@
 import {Vector3,Matrix4} from 'three'
 import {CHUNK,blend,bridges,towns,tunnels,forests,drift,creekWidth,creekHead,creekExtent,random,noise,ranges,heading} from './route.js'
 import {signPocket} from './sign-sites.js'
-import {stationGap} from './route.js'
+import {stationGap,yardClearing} from './route.js'
 import {cascadeClearing} from './falls-site.js'
 
 const {cos,sin,abs,min,max}=Math
@@ -16,7 +16,7 @@ function openBank(d,side){
   if(ranges(d,bridges,28)||ranges(d,tunnels,9)||ranges(d,towns,7.5))return false
   if(d>708&&d<2378)return false
   if(side<0)return !(d>8657&&d<8890||d>8878&&d<9135)
-  return d<8944||d>9021
+  return !yardClearing(d)
 }
 
 export function footholds(index,ground,plant,trees){

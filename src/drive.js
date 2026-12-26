@@ -119,8 +119,12 @@ export class Drive {
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
-    const l=this.pair?.host?-1.786:1.786
-    let d=this.d
+    // Leave a dropped trailer in place. A loaded rig gets another
+    // approach to the gate, a solo tractor restarts in the open yard.
+    const retry=this.contract&&this.d>=bay.crawl
+    const solo=retry&&this.trailer.parked
+    const l=solo?bay.l+10:this.pair?.host?-1.786:1.786
+    let d=solo?bay.d:retry?bay.crawl:this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
         if(!t.active||abs(t.l-l)>2.57)return false
@@ -131,7 +135,7 @@ export class Drive {
       if(!occupied||d<=0)break
       d=max(0,d-2.65)
     }
-    const speed=this.wrecked||tow||!this.engineOn?0:clamp(this.vel,0,9)
+    const speed=retry||this.wrecked||tow||!this.engineOn?0:clamp(this.vel,0,9)
     this.d=d
     this.l=l
     if(this.weather!=null)climate(this,this.weather,d)

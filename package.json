@@ -1,6 +1,8 @@
 {
-  "name": "strada-passosera",
-  "version": "1.0.0",
+  "name": "truck-simulator",
+  "version": "0.1.0",
+  "description": "3D WebGL commercial semi-truck simulator",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

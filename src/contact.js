@@ -1,8 +1,9 @@
 import {roadTypes,roadType} from './fleet.js'
 import {lineup,trafficSpecs} from './motor.js'
+import {TRUCK} from './truck-spec.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
-import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth,rightKerb} from './route.js'
+import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth,rightKerb,yard,yardBoundary} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
 export const WRECK_DELTA_V=15
@@ -275,8 +276,43 @@ export function roadWidth(d,side,rails){
   const ordinary=side<0?RAIL-.033:rightKerb(d)
   return ordinary+deck*(PAVE+.057-ordinary)+tunnel*(4.405-ordinary)+(rails?.offset(d,side)??0)
 }
+// A station can cross both the highway and the fenced yard. Test
+// corners against the open polygon instead of widening the whole road.
+function depotContact(s){
+  const c=cos(s.yaw),r=sin(s.yaw),scale=1/(1-curve(s.d)*s.l)
+  let hit=null
+  function corner(f,l){
+    const x=s.l+l,d=s.d+f*scale
+    let outside=false,best=Infinity,nx,ny
+    for(let i=1;i<yardBoundary.length;i++){
+      const [a,b]=yardBoundary[i-1],[end,to]=yardBoundary[i]
+      const dx=end-a,dy=to-b
+      // Count intersections on a ray from the road centre to this corner.
+      if((b>d)!==(to>d)&&x>a+(d-b)*dx/dy)outside=!outside
+      const t=clamp(((x-a)*dx+(d-b)*dy)/(dx*dx+dy*dy),0,1)
+      const right=x-a-t*dx,forward=d-b-t*dy
+      const dist=right*right+forward*forward
+      if(dist<best){best=dist;nx=forward;ny=right}
+    }
+    if(outside&&best>1e-12&&(!hit||best>hit.best))hit={best,nx,ny,f,l}
+  }
+  for(const [u,v] of hull(s,s.carId))corner(c*u-r*v,r*u+c*v)
+  if(s.trailer?.attached){
+    const angle=s.yaw-s.trailer.angle
+    const aft=TRUCK.tail-TRUCK.rear
+    for(const side of [-1.272,1.272]){
+      corner(-TRUCK.rear*c-aft*cos(angle)-side*sin(angle),-TRUCK.rear*r-aft*sin(angle)+side*cos(angle))
+    }
+  }
+  if(!hit)return
+  const a=heading(s.d),cs=cos(a),sn=sin(a),depth=Math.sqrt(hit.best)
+  const {nx,ny,f,l}=hit
+  solve(proxy(s,true),null,{nx:(cs*nx-sn*ny)/depth,ny:(sn*nx+cs*ny)/depth,
+    x:cs*f-sn*l,y:sn*f+cs*l,depth},1)
+}
 export function barrierContact(s,isPlayer=true,rails=s.rails){
   const side=s.l<0?-1:1
+  if(isPlayer&&s.l>0&&s.d>=yard.entry-6&&s.d<=yard.end+6)return depotContact(s)
   if(abs(s.l)<1.747)return
   const width=roadWidth(s.d,side,rails)
   const id=isPlayer?s.carId:s.id

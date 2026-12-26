@@ -1,4 +1,5 @@
-import {LENGTH,clamp,heading,roadPoint} from './route.js'
+import {Vector3} from 'three'
+import {LENGTH,clamp,heading,pavementPoint,yard} from './route.js'
 import {hitchOffset} from './trailer.js'
 import {TRUCK} from './truck-spec.js'
 
@@ -16,18 +17,23 @@ export function balance(){
   }catch{}
   return 0
 }
-export const bay={d:LENGTH,l:1.83,yaw:heading(LENGTH),width:3.9,length:9.6,end:LENGTH+24,
-  approach:LENGTH-100,crawl:LENGTH-35,minReverse:.5,maxAngle:.14}
-export const tractorZone={d:LENGTH+15,l:bay.l,width:4,length:11}
+export const bay={d:LENGTH,l:yard.inner+7,yaw:heading(LENGTH),width:3.9,length:9.6,end:yard.end,
+  approach:LENGTH-100,crawl:yard.entry-10,minReverse:.5,maxAngle:.14}
+export const tractorZone={d:LENGTH+21,l:yard.outer-13,width:4,length:11}
+const parkingOrigin=pavementPoint(tractorZone.d,tractorZone.l)
+const parkingYaw=heading(tractorZone.d),tractor=new Vector3()
 export function tractorInside(s){
   const zone=tractorZone
-  // Bound all four tractor corners on the straight harbor apron.
-  const sn=Math.sin(s.yaw),cs=Math.cos(s.yaw)
+  // Project the four corners into the same tangent plane as the decal.
+  pavementPoint(s.d,s.l,0,tractor).sub(parkingOrigin)
+  const lateral=tractor.x*Math.cos(parkingYaw)+tractor.z*Math.sin(parkingYaw)
+  const forward=tractor.x*Math.sin(parkingYaw)-tractor.z*Math.cos(parkingYaw)
+  const yaw=heading(s.d)+s.yaw-parkingYaw,sn=Math.sin(yaw),cs=Math.cos(yaw)
   return [TRUCK.nose,-2.65].every(x=>
-    Math.abs(s.l-zone.l+x*sn)+halfWidth*Math.abs(cs)<=zone.width/2&&
-    Math.abs(s.d-zone.d+x*cs)+halfWidth*Math.abs(sn)<=zone.length/2)
+    Math.abs(lateral+x*sn)+halfWidth*Math.abs(cs)<=zone.width/2&&
+    Math.abs(forward+x*cs)+halfWidth*Math.abs(sn)<=zone.length/2)
 }
-const origin=roadPoint(bay.d,bay.l)
+const origin=pavementPoint(bay.d,bay.l)
 const halfLength=3.7,halfWidth=1.272,centre=TRUCK.tail-TRUCK.rear-halfLength
 const alongMargin=bay.length/2-halfLength,sideMargin=bay.width/2-halfWidth
 

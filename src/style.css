@@ -38,7 +38,10 @@ svg{display:block;flex-shrink:0}
 .bootBlock,.photoNote{position:absolute;top:calc(6.7vh + env(safe-area-inset-top,0px))}
 .bootBlock{left:var(--margin);display:flex;flex-direction:column;align-items:flex-start}
 .brand{display:inline-flex;color:#fafaf7}
-.brand svg{height:.88em;width:auto}
+.gameBrand{flex-direction:column;align-items:flex-start;gap:.35em}
+.gameBrand strong{font-style:italic;font-weight:900;letter-spacing:-.045em;line-height:1;white-space:nowrap}
+.gameBrand strong span{color:var(--gold)}
+.gameBrand small{font-size:.52em;letter-spacing:.22em;color:#e1ded3;white-space:nowrap}
 #load .brand{
  margin:0;display:block;font:italic 1000 clamp(24px,min(3.35vw,6vh),84px)/1 "Arial Black",Arial,sans-serif;
  letter-spacing:-.055em;white-space:nowrap;text-shadow:0 2px 18px #0005
@@ -74,7 +77,7 @@ svg{display:block;flex-shrink:0}
  .photoNote{top:auto;bottom:calc(18vh + env(safe-area-inset-bottom,0px));left:var(--margin);text-align:left}
  #plates:after{background:linear-gradient(180deg,#04091199,transparent 35%,transparent 56%,#040812c9 94%)}
  .loadMeter{width:100%}
- #load .brand{font-size:8.1vw}
+ #load .brand{font-size:clamp(22px,7.7vw,45px)}
  #plateName{font-size:clamp(16px,5vw,21px)}
  #platePlace{font-size:15px}
 }

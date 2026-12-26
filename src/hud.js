@@ -3,7 +3,7 @@ import {gearLabel,selectorPose} from './shifter.js'
 import {canCouple} from './trailer.js'
 import {cash,bay,requirement,tractorZone,tractorInside} from './freight.js'
 import {canFuel,inZone} from './fuel.js'
-import {fuelSites} from './route.js'
+import {fuelSites,yard} from './route.js'
 import {nextQuality,qualityNames} from './fidelity.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
@@ -25,17 +25,25 @@ function readyToRelease(c){
 
 function guidance(s,c){
   if(!s.trailer.attached){
-    const d=tractorZone.d-s.d
-    const cue=tractorInside(s)?Math.hypot(s.vel,s.sideVel)*3.6>=1?'Stop here':'Enter / ENGINE':
-      !s.engineOn?'Enter to restart':Math.abs(d)<1.7?'Centre the tractor':(d>0?'Forward ':'Reverse ')+Math.abs(d).toFixed(1)+' m'
-    return 'Park tractor in Truck Parking & turn off engine\n'+cue
+    if(tractorInside(s))return Math.hypot(s.vel,s.sideVel)*3.6>=1?'Stop in Truck Parking':'E / ENGINE · Switch off to deliver'
+    if(!s.engineOn)return 'Enter to restart'
+    const x=tractorZone.l-s.l,d=tractorZone.d-s.d
+    const cue=Math.abs(x)>.7?(x>0?'Right ':'Left ')+Math.abs(x).toFixed(1)+' m':
+      Math.abs(d)<1.7?'Straighten the tractor':(d>0?'Forward ':'Reverse ')+Math.abs(d).toFixed(1)+' m'
+    return 'Truck Parking · Cyan slot\n'+cue
   }
   const missing=requirement(c)
   if(s.d<bay.approach)return missing
+  if(s.l<yard.inner){
+    if(s.d<yard.entry)return 'Porto Stella · Turn right in '+Math.ceil(yard.entry-s.d)+' m'
+    if(s.d>=yard.exit)return 'Reverse to the terminal entrance'
+    return 'Turn right into the terminal · BAY 01'
+  }
   if(c.aligned&&c.reverse>=bay.minReverse){
     if(missing)return missing
     return Math.hypot(s.vel,s.sideVel)>.45?'Aligned · Release brake to stop':'Aligned · T / TRAILER to uncouple'
   }
+  if(Math.abs(c.lateral)>.65)return 'BAY 01 · Move trailer '+(c.lateral>0?'left':'right')+' '+Math.abs(c.lateral).toFixed(1)+' m'
   if(c.longitudinal>1.1)return 'Hold S / brake to reverse · '+c.longitudinal.toFixed(1)+' m'
   if(c.reverse<bay.minReverse)return 'Pass bay 01 · '+(3-c.longitudinal).toFixed(1)+' m forward'
   return Math.abs(c.lateral)>.25?'Move trailer '+(c.lateral>0?'left':'right')+' · '+Math.abs(c.lateral).toFixed(1)+' m':'Straighten the trailer'
