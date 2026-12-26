@@ -49,12 +49,12 @@ Refuel at **3.466 km** or **7.000 km**. Stop in the green zone below 2 km/h and 
 | **Z**, **X** | Downshift or upshift. These keys engage Manual after you start driving forward. |
 | **U** | Switch Low and High ranges |
 | **J**, **K**, **L** | Toggle the Jake brake, cycle retarder stages 0–3, and toggle differential lock |
-| **T**, **Enter** | Couple or uncouple the trailer, and start or stop the engine |
+| **T**, **E / Enter** | Couple or uncouple the trailer, and start or stop the engine at rest |
 | **O** | Cycle wipers through Auto, Off, Intermittent, Low, and High |
 | **I**, **Shift + I** | Toggle high beams, and switch low beams between Auto and On |
 | **Comma**, **Period**, **Y**, **G** | Left signal, right signal, hazards, and hold for the air horn |
 | **P**, **R** | Toggle autopilot, and recover or repair the truck |
-| **C**, **Q / E / B** | Change camera, and look left, right, or behind |
+| **C**, **Q / Shift+E / B** | Change camera, and look left, right, or behind. E also looks right while moving. |
 | **H**, **V**, **Esc** | Toggle the HUD, open or close Photo mode, and pause or go back |
 | **F** | Start or stop refueling in a fuel zone, or toggle fullscreen elsewhere |
 | **M**, **Shift + M**, **N** | Cycle FM stations, toggle sound, and play the next soundtrack track |
@@ -83,6 +83,16 @@ Open the local address printed by Vite. To create the production build in the di
 ~~~sh
 npm run build
 ~~~
+
+### Game portal and public Driver Log
+
+Select **Play Truck Simulator** to start and **Expand** or **F11** to enlarge the stage. **Back to page** pauses the game and unlocks scrolling. The standalone game at `game.html` also powers the offline build.
+
+For global comments, run [supabase/comments.sql](supabase/comments.sql) in the project’s SQL Editor. This lets visitors read all existing driver notes, add notes and receive live updates. Only use a table intended for public comments.
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in a root `.env.local` file or your build environment. Use the project’s public URL and publishable or anonymous key. Never put a secret or service-role key in a Vite client variable. Restart Vite or rebuild after changing these values.
+
+With no configuration or an unavailable initial feed, notes stay on the device and never post automatically. The form limits notes to 500 characters, waits 15 seconds between submissions and rejects immediate duplicates. These browser controls only apply to the form.
 
 ## MIT License & Attribution
 

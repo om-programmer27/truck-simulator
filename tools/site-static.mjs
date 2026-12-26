@@ -21,8 +21,8 @@ assert(url.hostname.endsWith('.chatgpt.site')&&url.protocol==='https:'&&url.path
 await mkdir(dist,{recursive:true})
 const html=await readFile(path.join(input,'index.html'),'utf8')
 const {manifest:packs,content,markup}=await buildPacks(input)
+const game=(await readFile(path.join(input,'game.html'),'utf8')).replace('</head>',markup.join('\n')+'\n</head>')
 const lines=[
-  ...markup,
   '<meta name="referrer" content="no-referrer">',
   '<meta property="og:type" content="website">',
   '<meta property="og:title" content="TRUCK SIMULATOR — HEAVY HAUL EDITION">',
@@ -36,9 +36,10 @@ const lines=[
   noticeComment()
 ]
 const page=html.replace('</head>','  '+lines.join('\n  ')+'\n</head>')
-assert(page.includes('<canvas id="world"')&&page.includes('og:image'))
+assert(game.includes('<canvas id="world"')&&page.includes('og:image'))
 const keep=new Set()
-for(const file of noticeFiles){
+await writeFile(path.join(dist,'game.html'),game)
+for(const file of [...noticeFiles,'PORTAL-LICENSES.txt','preview.png','donate.png','Truck.glb']){
   await copyFile(path.join(input,file),path.join(dist,file))
   keep.add(file)
 }
@@ -46,8 +47,7 @@ for(const dir of ['assets','models','sound','surface','loading']){
   await mkdir(path.join(dist,dir),{recursive:true})
   const names=await readdir(path.join(input,dir))
   for(const name of names){
-    assert(/^[a-zA-Z0-9_-]+\.(bin|car|webp|png|mp3|js|css)$/.test(name),name)
-    if(dir==='assets')assert(page.includes('./assets/'+name))
+    assert(/^[a-zA-Z0-9_-]+\.(bin|car|webp|png|mp3|wav|js|css|woff2)$/.test(name),name)
     const file=path.join(dir,name)
     assert((await stat(path.join(input,file))).size<24*1024*1024)
     if(packs.files[dir+'/'+name])continue
@@ -71,7 +71,7 @@ await writeFile(path.join(dist,'index.html'),page)
 for(const name of await readdir(path.join(dist,'assets'))){
   const key=path.join('assets',name)
   if(keep.has(key))continue
-  assert(/^index-[a-zA-Z0-9_-]+\.(css|js)$/.test(name),name)
+  assert(/^(index|game|anton|dm-sans)-[a-zA-Z0-9_-]+\.(css|js|woff2)$/.test(name),name)
   await unlink(path.join(dist,key))
 }
 await writeFile(path.join(project,'.gitattributes'),'* -text\n')
@@ -92,7 +92,7 @@ if(worker||scratch){
   await copyFile(path.join(project,'.openai','hosting.json'),path.join(built,'hosting.json'))
   // Serve the tiny HTML shell at / even where asset routing is file-only.
   const source=code.replace('const rootPage=null',()=> 'const rootPage='+JSON.stringify(page))
-  assert(source.includes('id=\\"world\\"'))
+  assert(source.includes('id=\\"play\\"'))
   await writeFile(path.join(dir,'index.js'),source)
 }
 console.log('Prepared',keep.size+2,'client files',worker||scratch?'with private drive server':'')

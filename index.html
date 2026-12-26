@@ -1,49 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#131818">
-  <meta name="description" content="3D WebGL commercial semi-truck simulator">
-  <title>TRUCK SIMULATOR — HEAVY HAUL EDITION</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%23101820%22%2F%3E%3Cpath%20fill%3D%22%23ffbf31%22%20d%3D%22M6%205H29L28%2011H20L17%2027H10L13%2011H5Z%22%2F%3E%3C%2Fsvg%3E">
-  <link rel="stylesheet" href="./src/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ee">
+  <meta name="description" content="Play Truck Simulator Heavy Haul Edition. Take a freight contract across nine kilometres of alpine passes, forest, canyon and coast to Porto Stella.">
+  <title>Truck Simulator · Heavy Haul Edition</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23ffc441' width='32' height='32' rx='6'/%3E%3Cpath d='M6 6H26V12H20V27H12V12H6Z'/%3E%3C/svg%3E">
+  <script>
+    if (/^#(join|host)=/.test(location.hash) || /[?&](test|diagnostics)=/.test(location.search))
+      location.replace('./game.html'+location.search+location.hash)
+  </script>
+  <script type="module" src="./src/portal.js"></script>
 </head>
 <body>
-  <canvas id="world" aria-label="Truck Simulator driving game"></canvas>
-  <main id="hud" aria-label="Truck Simulator — Heavy Haul Edition" hidden></main>
-  <div id="overlay" hidden></div>
-  <div id="load">
-    <div id="plates" aria-hidden="true">
-      <svg class="loadFallback" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" fill="#111e28">
-        <circle cx="755" cy="297" r="100" fill="#ffbf65"/>
-        <path fill="#415160" d="M0 408 290 235 394 317 554 206 813 379 1010 275 1200 410V675H0Z"/>
-        <path d="M0 465 310 327 485 409 630 374 780 437 1200 286V675H0Z"/>
-        <path fill="#08111b" d="M0 464H1200V675H0ZM378 440V327H693V440H760V358H809L849 403V455H414V440Z"/>
-        <path fill="#efa95c" d="M378 326H693V329H378ZM766 363H805L831 397H766ZM833 421H849V427H833Z"/>
-        <g stroke="#08111b" stroke-width="12"><circle cx="424" cy="450" r="16"/><circle cx="472" cy="450" r="16"/><circle cx="680" cy="450" r="16"/><circle cx="801" cy="450" r="16"/></g>
-      </svg>
-      <img class="plate visible" alt="" fetchpriority="high" src="/loading/truck-1.png">
-      <img class="plate" alt="">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="truck" viewBox="0 0 52 38">
+      <path fill="currentColor" stroke="none" d="M7 5h25v20H7zm27 5h9l7 10v8h-3a6 6 0 0 0-12 0H21a6 6 0 0 0-12 0H4v-2h30zm3 3v7h9l-5-7z" fill-rule="evenodd"/>
+      <circle cx="15" cy="29" r="4" stroke-width="3"/><circle cx="41" cy="29" r="4" stroke-width="3"/>
+      <path stroke-width="3" d="M2 11h14M1 17h13M4 23h9"/>
+    </symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7-1 12 6c5-7 14-1 9 6Z"/></symbol>
+    <symbol id="expand-icon" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="route-icon" viewBox="0 0 24 24"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></symbol>
+    <symbol id="mountains" viewBox="0 0 24 24"><path d="M1 20 10 4l9 16zM6.5 10.5l3 2 3-3M14 11l3-4 6 13h-4"/></symbol>
+    <symbol id="crate" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12l9-5M3 7l9 5M7.5 4.5l9 5v4"/></symbol>
+    <symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.3m3 0h.3m3 0h.3m3 0h.3m3 0h.3M5 12h.3m3 0h.3m3 0h.3m3 0h.3m3 0h.3M8 15h8"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  </svg>
+  <header id="top">
+    <div class="wrap masthead">
+      <a class="brand" href="#play" aria-label="Truck Simulator · Heavy Haul Edition">
+        <span class="mark"><svg><use href="#truck"/></svg></span>
+        <span>TRUCK SIMULATOR<small>HEAVY HAUL EDITION</small></span>
+      </a>
+      <nav aria-label="Portal">
+        <a href="#play" aria-current="location">Play</a>
+        <a href="#controls">Controls</a>
+        <a href="#route">Route &amp; Truck</a>
+        <a href="#how">How to Play</a>
+        <a href="#log">Driver Log</a>
+      </nav>
+      <a class="donate" href="#support"><svg><use href="#heart"/></svg> Donate</a>
     </div>
-    <div class="bootBlock">
-      <h1 class="brand">TRUCK <span>SIMULATOR</span></h1>
-      <p class="routeName">HEAVY HAUL EDITION</p>
-    </div>
-    <div class="photoNote">
-      <span id="plateName">30-tonne articulated haul</span>
-      <span id="platePlace">Alpine Pass &rarr; Porto Stella</span>
-    </div>
-    <div class="loadFooter">
-      <aside class="boarding" aria-label="Driving controls">
-        <span><kbd>W</kbd> Drive</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Air Brake</span><span><kbd>Z</kbd><kbd>X</kbd>/<kbd>U</kbd> 12-spd</span><span><kbd>J</kbd> Jake</span><span><kbd>C</kbd> Camera</span><span><kbd>Esc</kbd> Menu</span>
-      </aside>
-      <div class="loadMeter">
-        <p id="loadMessage" role="status">Opening the route</p>
-        <span class="loadNumber" aria-hidden="true"></span>
-        <div id="bar"></div>
+  </header>
+  <main class="wrap">
+    <section id="play" aria-label="Playable game">
+      <div class="stage">
+        <div class="poster">
+          <img class="backdrop" src="/preview.png" alt="An articulated truck on a wet mountain road above an Alpine lake" fetchpriority="high">
+          <div class="billboard">
+            <h1>Truck<br>Simulator</h1>
+            <p class="edition">Heavy Haul Edition</p>
+            <button id="launch" class="gold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z" fill="currentColor" stroke="none"/></svg><span>Play Truck Simulator</span></button>
+          </div>
+          <ul class="facts" aria-label="Game features">
+            <li><svg><use href="#route-icon"/></svg>9 km route</li>
+            <li><svg><use href="#mountains"/></svg>4 biomes</li>
+            <li><svg><use href="#crate"/></svg>Up to 30 t</li>
+          </ul>
+        </div>
+        <div class="stage-actions">
+          <button id="leave" hidden>‹ &nbsp;Back to page</button>
+          <button id="expand" aria-label="Expand" aria-pressed="false" title="Toggle fullscreen (F11)" aria-keyshortcuts="F11"><svg><use href="#expand-icon"/></svg><span>Expand</span><kbd>F11</kbd></button>
+        </div>
       </div>
+    </section>
+    <div class="overview">
+      <article id="route">
+        <p class="eyebrow">Route &amp; Truck</p>
+        <h2>What Is Truck Simulator?</h2>
+        <p>Take the wheel of a European cab-over truck and haul a load from the snowy Alpine pass to the docks at Porto Stella. The 9 km route winds through four biomes, from pine forest and canyon roads to the coastal highway.</p>
+        <p>Choose an 8-tonne express shipment, 18 tonnes of timber or a 30-tonne turbine. Settle into the cab with its working mirrors and gauges, then let the 12-speed gearbox shift automatically or take control of both ranges yourself.</p>
+        <div class="itinerary" aria-label="Route from the Alpine pass to the harbor">
+          <span>Alpine pass</span><span>Forest</span><span>Canyon</span><span>Harbor</span>
+        </div>
+      </article>
+      <aside class="card controls" id="controls">
+        <h2><svg><use href="#keys"/></svg>Cockpit Controls</h2>
+        <dl>
+          <div><dt>Throttle</dt><dd><kbd>W</kbd><kbd>↑</kbd></dd></div>
+          <div><dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd></dd></div>
+          <div><dt>Air brakes</dt><dd><kbd>S</kbd><kbd>↓</kbd></dd></div>
+          <div><dt>Parking brake</dt><dd><kbd>Space</kbd></dd></div>
+          <div><dt>Engine</dt><dd><kbd>E</kbd></dd></div>
+          <div><dt>Trailer</dt><dd><kbd>T</kbd></dd></div>
+          <div><dt>Autopilot</dt><dd><kbd>P</kbd></dd></div>
+          <div><dt>Radio</dt><dd><kbd>M</kbd></dd></div>
+          <div><dt>Refuel</dt><dd><kbd>F</kbd></dd></div>
+          <div><dt>Horn</dt><dd><kbd>G</kbd></dd></div>
+        </dl>
+        <p>Use E when stopped and F inside a fuel zone. Press Esc for the in-game menu.</p>
+      </aside>
     </div>
-  </div>
-  <script type="module" src="./src/boot.js"></script>
-</body></html>
+    <section id="how" class="ruled">
+      <p class="eyebrow">Driver’s guide</p>
+      <h2>How to Play</h2>
+      <table><tbody>
+        <tr><th scope="row"><span>01</span>Keyboard &amp; HUD</th><td>Pick a contract, then drive with WASD or the arrow keys. Watch your fuel, speed and cargo condition on the HUD. Press C to change cameras and H to hide or show the HUD.</td></tr>
+        <tr><th scope="row"><span>02</span>Heavy climbs</th><td>For the 30 t turbine, accelerate in low range (gears 1–6) before the climb. Use Z and X to shift down and up, and U to switch ranges. On a descent, enable the Jake brake with J and coast above 10 km/h to meet the contract requirement.</td></tr>
+        <tr><th scope="row"><span>03</span>Fuel stops</th><td>Pull into the green pump zone at 3.466 km or 7 km. Stop and press F to start refuelling. Press F again to stop the pump.</td></tr>
+        <tr><th scope="row"><span>04</span>Harbor delivery</th><td>Turn right into Porto Stella Freight Terminal just before 9 km. Pull past BAY 01, reverse into the marked bay, stop and press T to uncouple. Drive the tractor across to the cyan parking slot. Stop inside the lines and press E to complete the delivery.</td></tr>
+      </tbody></table>
+    </section>
+    <div class="community ruled">
+      <section id="log">
+        <p class="eyebrow">Community</p>
+        <h2>Driver Log &amp; Comments</h2>
+        <p id="log-status" role="status">Opening the driver log…</p>
+        <form id="comment-form">
+          <label>Driver name (optional)<input name="driver" placeholder="Anonymous driver" maxlength="48" autocomplete="nickname"></label>
+          <label>Your note<textarea name="note" placeholder="How was your haul?" rows="4" maxlength="500" required></textarea></label>
+          <input name="website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="form-actions"><span id="count">0 / 500</span><button class="gold" type="submit" disabled>Post Comment</button></div>
+          <p id="feedback" role="status"></p>
+        </form>
+        <ol id="feed" aria-label="Latest comments"></ol>
+      </section>
+      <aside class="card support" id="support">
+        <p class="eyebrow">Tip jar</p>
+        <h2>Support the Developer</h2>
+        <p>Enjoying the haul? Scan the QR code with any UPI / payment app to support future updates!</p>
+        <img src="/donate.png" width="260" height="264" loading="lazy" alt="Developer’s UPI donation QR code">
+      </aside>
+    </div>
+  </main>
+  <footer class="wrap">Truck Simulator · Heavy Haul Edition<a href="#play">Back to Play <svg><use href="#up"/></svg></a></footer>
+</body>
+</html>

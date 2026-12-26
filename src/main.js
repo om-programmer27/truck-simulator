@@ -148,7 +148,7 @@ export class Strada {
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden)checkpoint()
       if(document.hidden&&this.state.started&&!this.menu.page&&!staging)this.menu.show('pause')
-      this.audio.sleep(document.hidden)
+      this.audio.sleep(document.hidden||!!this.portalPaused)
       this.last=0
       this.clearInput()
       this.invalidate()
@@ -515,7 +515,7 @@ export class Strada {
   }
   frame(now){
     requestAnimationFrame(this.frame)
-    if(document.hidden||this.lost||this.saving)return
+    if(document.hidden||this.lost||this.saving||this.portalPaused)return
     const s=this.state,g=this.game
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
@@ -604,6 +604,6 @@ export class Strada {
 
 async function start(){
   const release=showPlates(loader)
-  try{const app=new Strada();await app.prepare()}finally{release()}
+  try{const app=new Strada();await app.prepare();return app}finally{release()}
 }
 export function launch(){return start().catch(fatal)}

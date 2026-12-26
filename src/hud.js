@@ -217,7 +217,7 @@ export class HUD{
         <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
         <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
         <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
-        <button class="truckBtn" id="indEngine" data-do="ignition" title="Toggle engine (Enter)" aria-keyshortcuts="Enter"><b>ENGINE</b><span>ON</span></button>
+        <button class="truckBtn" id="indEngine" data-do="ignition" title="Toggle engine at rest (E or Enter)" aria-keyshortcuts="E Enter"><b>ENGINE</b><span>ON</span></button>
         <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
         <button class="truckBtn" id="indBeam" data-do="highBeam" title="High beams (I) / Low beams on or auto (Shift+I)"><b>BEAM</b><span>OFF</span></button>
         <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>

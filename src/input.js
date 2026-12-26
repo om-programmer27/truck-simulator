@@ -1,4 +1,3 @@
-import {tractorInside} from './freight.js'
 import {clamp} from './route.js'
 import {TouchDeck} from './touch.js'
 import {Feedback} from './feedback.js'
@@ -30,7 +29,7 @@ export class Input {
     this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,horn:0}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
-      if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
+      if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||app.portalPaused||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
       this.controller=false
       const code=e.code
       if(!(directions[code]||commands[code]||menuKeys.has(code)&&app.menu.page))return
@@ -38,7 +37,7 @@ export class Input {
       if(!e.repeat)unlock()
       if(app.menu.page){
         if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
-      }else if(code==='KeyE'&&app.state.contract&&app.state.trailer.parked&&tractorInside(app.state)){
+      }else if(code==='KeyE'&&!e.shiftKey&&app.state.kmh<1){
         if(!e.repeat)app.action('ignition')
       }else if(directions[code]){
         // A quick tap can start and end between two physics frames.

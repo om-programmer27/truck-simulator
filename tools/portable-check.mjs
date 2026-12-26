@@ -43,10 +43,13 @@ assert.equal((script.match(/import\(entry\)/g)??[]).length,1)
 assert(!/<(script|link|img)[^>]*?(?:src|href)="(?:\.\/|https?:|\/)/i.test(html))
 const distFiles=await readdir('dist',{recursive:true,withFileTypes:true})
 const names=distFiles.filter(f=>f.isFile()).map(f=>path.relative('dist',path.join(f.parentPath,f.name)).replaceAll('\\','/'))
-const style=names.find(n=>n.endsWith('.css'))
-const js=names.find(n=>n.endsWith('.js'))
-assert.equal(names.filter(n=>n.endsWith('.js')).length,1,'unexpected external chunks')
-assert.deepEqual(new Set(names.filter(n=>!n.endsWith('.html')&&!n.endsWith('.css'))),ordered)
+const game=await readFile('dist/game.html','utf8')
+const style=game.match(/href="\.\/(assets\/[^"]+\.css)"/)?.[1]
+const js=game.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1]
+assert(style&&js)
+assert.equal((game.match(/<script[^>]+src=/g)||[]).length,1,'unexpected external game chunks')
+const assets=names.filter(n=>/^(models|surface|sound|loading)\//.test(n))
+assert.deepEqual(new Set([...assets,'Truck.glb',js]),ordered)
 assert(html.includes('<style>'+await readFile('dist/'+style,'utf8')+'</style>'))
 assert(!/@import|url\(\s*['"]?https?:/.test(await readFile('dist/'+style,'utf8')))
 let entry,progress=0

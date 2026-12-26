@@ -7,7 +7,7 @@ import {noticeComment} from './license-notices.mjs'
 
 const folder=process.env.CANDIDATE?'temp/candidate':'play'
 await mkdir(folder,{recursive:true})
-const html=await readFile('dist/index.html','utf8')
+const html=await readFile('dist/game.html','utf8')
 const modulePath=html.match(/<script[^<>]*src="\.\/(assets\/[^"]+?\.js)"/)?.[1]
 const stylesPath=html.match(/<link[^<>]*href="\.\/(assets\/[^"]+?\.css)"/)?.[1]
 if(!modulePath||!stylesPath)throw Error('Missing production files. Run the Vite build first.')
