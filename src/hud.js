@@ -210,30 +210,33 @@ export class HUD{
         <div class="assists"><span id="abs">ABS</span><span id="driveMode">Auto 12</span><span id="tcs">TCS</span></div>
       </div>
       `+gearbox+`
-      <div id="truckBar" role="toolbar" aria-label="Truck systems">
-        <button class="truckBtn sig" id="indSigL" data-do="signalLeft" title="Left turn signal (,)">◄</button>
-        <button class="truckBtn" id="indRange" data-do="range" title="High / Low range splitter (U)"><b>RNG</b><span>LOW</span></button>
-        <button class="truckBtn" id="indJake" data-do="jake" title="Engine Brake / Jake Brake (J)"><b>JAKE</b><span>OFF</span></button>
-        <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
-        <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
-        <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
-        <button class="truckBtn" id="indEngine" data-do="ignition" title="Toggle engine at rest (E or Enter)" aria-keyshortcuts="E Enter"><b>ENGINE</b><span>ON</span></button>
-        <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
-        <button class="truckBtn" id="indBeam" data-do="highBeam" title="High beams (I) / Low beams on or auto (Shift+I)"><b>BEAM</b><span>OFF</span></button>
-        <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
-        <button class="truckBtn" id="indWip" data-do="wipers" title="Wipers (O) / Auto, Off, Intermittent, Low, High"><b>WIP</b><span>AUTO</span></button>
-        <button class="truckBtn" id="indHorn" data-do="horn" title="Air Horn (hold G)"><b>HORN</b><span>G</span></button>
-        <button class="truckBtn sig" id="indSigR" data-do="signalRight" title="Right turn signal (.)">►</button>
+      <div id="drivingControls">
+        <div id="truckBar" role="toolbar" aria-label="Truck systems">
+          <button class="truckBtn sig" id="indSigL" data-do="signalLeft" title="Left turn signal (,)">◄</button>
+          <button class="truckBtn" id="indRange" data-do="range" title="High / Low range splitter (U)"><b>RNG</b><span>LOW</span></button>
+          <button class="truckBtn" id="indJake" data-do="jake" title="Engine Brake / Jake Brake (J)"><b>JAKE</b><span>OFF</span></button>
+          <button class="truckBtn" id="indRet" data-do="retarder" title="Retarder stages 0–3 (K)"><b>RET</b><span>0</span></button>
+          <button class="truckBtn" id="indDiff" data-do="diffLock" title="Differential Lock (L)"><b>DIFF</b><span>OFF</span></button>
+          <button class="truckBtn" id="indPilot" data-do="pilot" title="Toggle Autopilot (P)" aria-keyshortcuts="P" aria-pressed="false"><b>AUTOPILOT</b><span>OFF</span></button>
+          <button class="truckBtn" id="indEngine" data-do="ignition" title="Toggle engine at rest (E or Enter)" aria-keyshortcuts="E Enter"><b>ENGINE</b><span>ON</span></button>
+          <button class="truckBtn" id="indTrailer" data-do="trailer" title="Couple or uncouple trailer (T)" aria-keyshortcuts="T" aria-pressed="true"><b>TRAILER</b><span>COUPLED</span></button>
+          <button class="truckBtn" id="indBeam" data-do="highBeam" title="High beams (I) / Low beams on or auto (Shift+I)"><b>BEAM</b><span>OFF</span></button>
+          <button class="truckBtn" id="indHaz" data-do="hazards" title="Hazard Lights (Y)"><b>▲</b><span>HAZ</span></button>
+          <button class="truckBtn" id="indWip" data-do="wipers" title="Wipers (O) / Auto, Off, Intermittent, Low, High"><b>WIP</b><span>AUTO</span></button>
+          <button class="truckBtn" id="indHorn" data-do="horn" title="Air Horn (hold G)"><b>HORN</b><span>G</span></button>
+          <button class="truckBtn sig" id="indSigR" data-do="signalRight" title="Right turn signal (.)">►</button>
+        </div>
+        `+touchLayout()+`
       </div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
-      `+touchLayout()
+      `
     this.chart=new Chart()
     this.drawMap=compass($('map'),this.chart)
     this.redline=2400
     this.showTime=0;this.nextMap=0
     this.announce=''
-    this.isTouch=matchMedia('(pointer:coarse)')
+    this.isTouch=matchMedia('(any-pointer:coarse), (max-width:900px)')
     this.wideCabin=matchMedia('(min-aspect-ratio:4/3)')
     this.mapFrame=hud.querySelector('.navigator')
     hud.querySelectorAll('button[data-do]').forEach(b=>b.onclick=()=>{onAction(b.dataset.do);b.blur()})
@@ -259,6 +262,8 @@ export class HUD{
     $('units').textContent=p.imperial?'mph':'km/h'
     $('fps').hidden=!p.fps
     $('paddles').hidden=!p.gearbox
+    $('shiftMode').textContent=p.gearbox?'MAN':'AUTO'
+    $('shiftMode').setAttribute('aria-pressed',String(!!p.gearbox))
     setTouch(this.root,p)
     this.imperial=p.imperial
     this.compact=p.layout===1

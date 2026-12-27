@@ -16,7 +16,10 @@ export function touchLayout(){
       '<button data-hold="left" aria-label="Steer left">'+icon('left',30)+'</button>'+
       '<button data-hold="right" aria-label="Steer right">'+icon('arrow',30)+'</button>'+
     '</div>'+
-    '<div class="touchShift" id="paddles" hidden><button data-do="downshift" aria-label="Shift down">−</button><button data-do="upshift" aria-label="Shift up">+</button></div>'+
+    '<div class="touchShift" role="group" aria-label="Transmission">'+
+      '<button id="shiftMode" data-do="gearbox" aria-label="Manual transmission" aria-pressed="false">AUTO</button>'+
+      '<div id="paddles" hidden><button data-do="downshift" aria-label="Shift down">−</button><button data-do="upshift" aria-label="Shift up">+</button></div>'+
+    '</div>'+
     '<div class="touchDrive"><button data-hold="hand" aria-label="Handbrake">'+icon('brake',24)+'</button>'+pedal(false)+pedal(true)+'</div>'+
     '</div>'
 }

@@ -359,10 +359,17 @@ export class Strada {
       this.hud.nextMap=0
     }
     if(name==='recover')s.recover()
+    if(name==='gearbox'){
+      if(s.autopilot)s.toggleCruise()
+      p.gearbox=p.gearbox?0:1
+      this.applyPrefs()
+      this.hud.toast(p.gearbox?'Manual 12-speed engaged':'Automatic transmission',1.6)
+    }
     if(name==='upshift'||name==='downshift'){
       const wasAuto=!s.manual
       if(s.paddle(name==='upshift'?1:-1)&&wasAuto){
         p.gearbox=1
+        this.hud.updatePrefs(p)
         this.hud.toast('Manual 12-speed engaged',1.6)
       }
     }

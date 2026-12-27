@@ -219,7 +219,6 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  .truckBtn{min-width:36px;height:32px;padding:2px 4px}
  .truckBtn b{font-size:9px}
 }
-@media(pointer:coarse){#truckBar{display:none}}
 #cargo{
  font-size:max(11px,.72em);margin-top:.75em;border-radius:6px;background:#0a141ee3;
  padding:.66em .8em;width:18em;max-width:49vw;white-space:normal;text-shadow:none;
@@ -248,18 +247,12 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 @media(max-width:620px){
  #hud #pumpAction,#hud:has(#signal:not([hidden])) #pumpAction{top:calc(var(--bottom) + 179px)}
 }
-@media(pointer:coarse){
- #hud:has(#cargo:not([hidden])) #truckBar{display:flex;bottom:calc(var(--safeB) + var(--u)*1.9)}
- #hud #truckBar button:not(#indRange,#indJake,#indTrailer,#indEngine){display:none}
- #hud #truckBar .truckBtn{min-width:46px;height:38px}
-}
 @media(max-width:520px){
  #cargo{max-width:44vw;width:15em}
  #hud:has(#cargo:not([hidden])) .routeUnit{width:42vw}
  #hud:has(#cargo:not([hidden])) .nextLeg{gap:.28em}
 }
 @media(pointer:coarse) and (max-width:645px){
- #hud:has(#paddles:not([hidden])) #truckBar{bottom:calc(var(--safeB) + var(--u)*1.85 + 52px)}
  #hud:has(#cargo:not([hidden])) #place{white-space:normal}
 }
 #signal{position:absolute;top:calc(var(--bottom)*1.24);left:50%;transform:translateX(-50%);font-size:calc(var(--type)*.75);font-weight:450;letter-spacing:.03em;color:#ffd782;white-space:pre;text-shadow:0 1px 3px #000,0 2px 9px #000}
@@ -396,7 +389,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  .photo .tip{max-width:87%;font-size:11px}
  .photo .hints button{gap:.52em}
 }
-@media (pointer:coarse){
+@media (any-pointer:coarse),(max-width:900px){
  .quick .tapCamera{display:grid}
  .quick{height:40px;margin-top:-10px;margin-right:-10px;gap:0}
  .quick button{width:40px;height:40px;font-size:max(16px,1em)}
@@ -564,4 +557,59 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 @media(max-width:760px){
   #hud .quick #radio{position:absolute;right:0;top:calc(100% + 6px);margin:0}
   #hud .corner #fps{right:185px}
+}
+
+/* Match the portal's compact fullscreen controls, which sit below this row. */
+@media (any-pointer:coarse),(max-width:900px){
+  #hud .corner{flex-direction:column-reverse;align-items:end;gap:56px}
+  #hud.inEvent .quick{position:static}
+  #hud .quick #radio{position:static;margin:0 4px 0 0;padding-inline:9px}
+  #hud .quick #radio span{max-width:92px;overflow:hidden;text-overflow:ellipsis}
+  #hud .corner #fps{right:0;top:88px}
+  /* Reserve the space between the route card and the fullscreen actions. */
+  #hud #signal:not([hidden]),#hud #pumpAction{
+    top:calc(var(--bottom) + 44px);left:48%;max-width:min(34vw,calc(100vw - 505px));
+    white-space:normal
+  }
+  #hud:has(#signal:not([hidden])) #pumpAction{top:calc(var(--bottom) + 106px)}
+  #hud.inEvent #fps{display:none}
+  #hud #gearbox{top:calc(var(--bottom) + 108px);bottom:auto}
+  #hud.inEvent #gearbox{top:calc(var(--bottom) + 180px)}
+}
+@media ((any-pointer:coarse) or (max-width:900px)) and (max-height:540px){
+  #hud #gearbox{display:none}
+  #hud .assists{display:none}
+  #hud .objective{font-size:12px}
+  #hud #cargo{margin-top:5px;padding:4px 7px}
+  #hud #bayGuide:not(:empty){margin-top:4px}
+  #hud #now{max-width:40vw;font-size:11px}
+  #hud:has(#signal:not([hidden]),#pumpAction:not([hidden])) #now{max-width:23vw}
+}
+@media(max-width:690px){
+  #hud .quick #radio{display:flex;align-items:center;justify-content:center;padding:0;width:68px}
+  #hud .quick #radio em,#hud .quick #radio span{display:none}
+  #hud .quick #quality{width:60px}
+  #hud .quick button{width:36px}
+}
+@media(max-width:650px){
+  #hud #signal:not([hidden]),#hud #pumpAction{top:calc(var(--bottom) + 90px);max-width:31vw;left:56%}
+}
+@media(max-width:539px){
+  #hud #signal:not([hidden]),#hud #pumpAction{top:calc(var(--bottom) + 132px);max-width:125px;left:auto;right:var(--safeR);transform:none}
+  #hud:has(#signal:not([hidden])) #pumpAction{top:calc(var(--bottom) + 208px)}
+  #hud .corner{gap:6px}
+  #hud .quick{display:grid;grid-template-columns:repeat(2,60px);height:auto;gap:2px;padding:3px;border-radius:18px}
+  #hud .quick>i{display:none}
+  #hud .quick #radio{width:60px;margin:0}
+  #hud .quick button{width:100%}
+  #hud .corner #fps{top:134px}
+  #hud .routeUnit{width:calc(100vw - var(--safeL) - var(--safeR) - 138px);white-space:normal}
+  #hud .nextLeg{flex-wrap:wrap}
+  #hud #cargo{max-width:100%}
+  #hud #gearbox{top:calc(var(--bottom) + 150px)}
+}
+@media(max-height:330px) and (min-width:540px){
+  #hud[data-size]{--map:66px}
+  #hud #now{left:76px;font-size:10px;max-width:32vw}
+  #hud #cargo{padding-block:2px}
 }

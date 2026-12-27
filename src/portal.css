@@ -150,3 +150,22 @@ footer a{gap:5px}
   .playing .stage{height:100dvh;border-radius:0}
 }
 @media(max-width:380px){dl{grid-template-columns:1fr}.mark{width:39px}.brand{gap:8px}.donate{font-size:13px;padding:7px 9px}}
+
+/* In landscape the game reserves the first 52px for camera, FM and pause. */
+@media (max-width:900px),(any-pointer:coarse){
+  .expanded.playing .stage-actions{
+    inset:max(58px,calc(env(safe-area-inset-top) + 54px)) max(12px,env(safe-area-inset-right)) auto auto;
+    height:40px;padding:2px;gap:2px;transform:none;opacity:1;
+    background:#0b141de0;border:1px solid #ffffff30;border-radius:22px
+  }
+  .expanded.playing .stage-actions button{
+    height:34px;padding:0 10px;font-size:12px;gap:6px;border:0;border-radius:18px
+  }
+  .expanded.playing .stage-actions kbd{display:none}
+  .expanded.playing #expand span{display:inline}
+}
+@media(max-width:599px){
+  .expanded.playing .stage{--rail:calc(44px + env(safe-area-inset-top))}
+  .expanded.playing .stage-actions{inset:calc(env(safe-area-inset-top) + 2px) 8px auto auto}
+  .expanded.playing iframe{top:var(--rail);height:calc(100% - var(--rail))}
+}
