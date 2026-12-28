@@ -8,7 +8,12 @@
   <title>Truck Simulator · Heavy Haul Edition</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23ffc441' width='32' height='32' rx='6'/%3E%3Cpath d='M6 6H26V12H20V27H12V12H6Z'/%3E%3C/svg%3E">
   <script>
-    if (/^#(join|host)=/.test(location.hash) || /[?&](test|diagnostics)=/.test(location.search))
+    function adminRequested() {
+      return /admin/i.test(location.hash) || new URLSearchParams(location.search).getAll('admin').includes('1')
+    }
+    if (adminRequested())
+      document.documentElement.classList.add('admin')
+    else if (/^#(join|host)=/.test(location.hash) || /[?&](test|diagnostics)=/.test(location.search))
       location.replace('./game.html'+location.search+location.hash)
   </script>
   <script type="module" src="./src/portal.js"></script>
@@ -125,6 +130,7 @@
         <h2>Support the Developer</h2>
         <p>Enjoying the haul? Scan the QR code with any UPI / payment app to support future updates!</p>
         <img src="/donate.png" width="260" height="264" loading="lazy" alt="Developer’s UPI donation QR code">
+        <button id="tip" type="button" class="gold">I Sent a Tip</button>
       </aside>
     </div>
   </main>

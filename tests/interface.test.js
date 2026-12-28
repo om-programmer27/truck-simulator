@@ -22,7 +22,7 @@ import {loadVillages} from '../src/villages.js'
 import {Group,PerspectiveCamera,TextureLoader,Texture} from 'three'
 
 const by=id=>document.getElementById(id)
-const {window,document}=parseHTML(await readFile(new URL('../index.html',import.meta.url),'utf8'))
+const {window,document}=parseHTML(await readFile(new URL('../game.html',import.meta.url),'utf8'))
 const saved=new Map(), listeners=new Map()
 const ops={lines:0,text:[],draw:0}
 function finite(...args){
@@ -461,6 +461,30 @@ test('Adaptive Ultra keeps the long view in motion and returns to a full sample 
   await m.act('set-dynamic')
   assert.equal(new Strada().prefs.dynamic,false)
   assert.equal(g.scale,ultra.scale)
+})
+test('Portal playtime excludes stationary startup, menus, suspended frames and long gaps',()=>{
+  const a=app()
+  let elapsed=0
+  a.onPlayTime=seconds=>{elapsed+=seconds}
+  a.frame(100);a.frame(200)
+  assert.equal(elapsed,0)
+  key('KeyW')
+  a.frame(300);a.frame(400)
+  assert(elapsed>0)
+  const driving=elapsed
+  a.frame(10400)
+  assert.equal(elapsed,driving)
+  key('Escape')
+  a.frame(10500);a.frame(10600)
+  assert.equal(elapsed,driving)
+  key('Escape')
+  a.portalPaused=true
+  a.frame(10700);a.frame(10800)
+  assert.equal(elapsed,driving)
+  a.portalPaused=false
+  a.clearInput()
+  a.frame(10900);a.frame(11000)
+  assert(elapsed>driving)
 })
 test('Throttle, side looks and paused state never leak across a menu change',()=>{
   const a=app()

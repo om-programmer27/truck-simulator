@@ -14,6 +14,14 @@ if(frame?.parentElement.classList.contains('stage')){
   })
   game.then(app=>{
     if(!app)return
+    let elapsed=0
+    app.onPlayTime=seconds=>{
+      elapsed+=seconds
+      if(elapsed>=30){
+        elapsed-=30
+        frame.parentElement.dispatchEvent(new Event('play-heartbeat'))
+      }
+    }
     function pause(){
       app.portalPaused=true
       app.clearInput()

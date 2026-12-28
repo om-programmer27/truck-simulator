@@ -553,6 +553,7 @@ export class Strada {
       this.quality()
     }
     if(!still){
+      if(!s.finished&&seconds>0&&seconds<5)this.onPlayTime?.(seconds)
       this.step+=clamp(seconds,0,.1)
       while(this.step>=TICK&&!s.finished){
         const budget=TICK/impactRate(s)

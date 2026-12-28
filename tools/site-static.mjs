@@ -71,7 +71,7 @@ await writeFile(path.join(dist,'index.html'),page)
 for(const name of await readdir(path.join(dist,'assets'))){
   const key=path.join('assets',name)
   if(keep.has(key))continue
-  assert(/^(index|game|anton|dm-sans)-[a-zA-Z0-9_-]+\.(css|js|woff2)$/.test(name),name)
+  assert(/^(index|game|admin|anton|dm-sans)-[a-zA-Z0-9_-]+\.(css|js|woff2)$/.test(name),name)
   await unlink(path.join(dist,key))
 }
 await writeFile(path.join(project,'.gitattributes'),'* -text\n')

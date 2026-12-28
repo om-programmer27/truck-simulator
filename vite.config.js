@@ -1,4 +1,5 @@
-import {defineConfig} from 'vite'
+import {defineConfig,loadEnv} from 'vite'
+import {pbkdf2Sync,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {noticeFiles} from './tools/license-notices.mjs'
 
@@ -12,6 +13,25 @@ export default defineConfig({
     rollupOptions:{input:{index:'index.html',game:'game.html'}}
   },
   plugins:[{
+    // Only publish a salted verifier. This still gates the UI on the client.
+    name:'admin-verifier',
+    config(_, {mode}){
+      const env=loadEnv(mode,process.cwd(),'VITE_ADMIN_')
+      if(!env.VITE_ADMIN_PASS)return {define:{
+        'import.meta.env.ADMIN_VERIFIER':JSON.stringify({
+          salt:'bb0c36b287404899bb87dd868dbdc298',iterations:600000,
+          digest:'KCnlLEL4YCEnUyDIeO9KIXHdGNandkRmHcYwf1+2cE0='
+        })
+      }}
+      const salt=randomBytes(16).toString('hex')
+      const iterations=600000
+      const digest=pbkdf2Sync(env.VITE_ADMIN_PASS,salt,iterations,32,'sha256').toString('base64')
+      return {define:{
+        'import.meta.env.VITE_ADMIN_PASS':'undefined',
+        'import.meta.env.ADMIN_VERIFIER':JSON.stringify({salt,iterations,digest})
+      }}
+    }
+  },{
     name:'license-notices',
     apply:'build',
     generateBundle(){

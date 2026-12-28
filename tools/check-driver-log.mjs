@@ -19,6 +19,7 @@ async function check(global){
     await page.route('https://**/*',route=>{
       const req=route.request()
       assert.equal(new URL(req.url()).hostname,'test.invalid')
+      if(req.url().includes('/analytics_events'))return route.fulfill({status:201})
       const insert=req.method()==='POST'
       if(insert)rows.unshift({...req.postDataJSON(),id:2,created_at:new Date().toISOString()})
       return route.fulfill({json:insert?rows[0]:rows,headers:{'Access-Control-Allow-Origin':'*'}})

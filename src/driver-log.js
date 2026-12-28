@@ -1,9 +1,9 @@
-import {createClient} from '@supabase/supabase-js'
+import {supabase} from './supabase.js'
 
 const localKey='truck-simulator:driver-log'
 const lastKey=localKey+':last'
 const limit=40
-const columns='id,driver_name,note,created_at'
+export const columns='id,driver_name,note,created_at'
 const valid=row=>row&&typeof row.note==='string'&&row.note.length<=500&&
   typeof row.driver_name==='string'&&Number.isFinite(Date.parse(row.created_at))
 
@@ -12,6 +12,11 @@ function read(key){
 }
 function write(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
+}
+
+export function localComments(){
+  const stored=read(localKey)
+  return Array.isArray(stored)?stored.filter(valid):[]
 }
 
 export function relativeTime(stamp,now=Date.now()){
@@ -28,7 +33,7 @@ function element(tag,label){
   return node
 }
 
-export function driverLog(){
+export function driverLog(signal){
   const form=document.querySelector('#comment-form')
   const {driver,note,website}=form.elements
   const submit=form.querySelector('button')
@@ -36,9 +41,7 @@ export function driverLog(){
   const status=document.querySelector('#log-status')
   const feedback=document.querySelector('#feedback')
   const feed=document.querySelector('#feed')
-  const url=import.meta.env.VITE_SUPABASE_URL
-  const key=import.meta.env.VITE_SUPABASE_ANON_KEY
-  let client,rows=[],last=read(lastKey),pending=false,ready=false
+  let client=supabase,rows=[],last=read(lastKey),pending=false,ready=false
   let refreshTimer,pollTimer,version=0
 
   function show(data){
@@ -54,15 +57,14 @@ export function driverLog(){
     feed.replaceChildren(...(items.length?items:[element('li','No notes yet. Leave the first entry.')]))
   }
   function loadLocal(){
-    const stored=read(localKey)
-    show(Array.isArray(stored)?stored:[])
+    show(localComments())
   }
   function localMode(message){
     status.textContent=message+' Notes stay on this device.'
     loadLocal()
     addEventListener('storage',event=>{
       if(event.key===localKey||event.key===null)loadLocal()
-    })
+    },{signal})
   }
 
   async function refresh(){
@@ -81,16 +83,14 @@ export function driverLog(){
     }),240)
   }
   async function connect(){
-    if(!url||!key)return localMode('Local driver log.')
+    if(!client)return localMode('Local driver log.')
     try{
-      client=createClient(url,key,{
-        auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
-      })
       await refresh()
     }catch{
       client=null
       return localMode('Global log unavailable.')
     }
+    if(signal.aborted)return
     const channel=client.channel('driver-log').on('postgres_changes',
       {event:'*',schema:'public',table:'comments'},schedule)
     channel.subscribe(state=>{
@@ -98,12 +98,14 @@ export function driverLog(){
     })
     // Also catch missed changes after reconnects or a disabled publication.
     pollTimer=setInterval(()=>{if(!document.hidden)schedule()},60000)
-    addEventListener('pagehide',event=>{
+    function disconnect(event){
       if(event.persisted)return
       clearInterval(pollTimer)
       clearTimeout(refreshTimer)
       client.removeChannel(channel)
-    })
+    }
+    addEventListener('pagehide',disconnect,{signal})
+    signal.addEventListener('abort',disconnect,{once:true})
   }
 
   note.addEventListener('input',()=>{
@@ -158,8 +160,9 @@ export function driverLog(){
       note.readOnly=driver.readOnly=false
     }
   })
-  setInterval(()=>{
+  const timeTimer=setInterval(()=>{
     if(!document.hidden)for(const time of feed.querySelectorAll('time'))time.textContent=relativeTime(time.dateTime)
   },60000)
+  signal.addEventListener('abort',()=>clearInterval(timeTimer),{once:true})
   connect().finally(()=>{ready=true;submit.disabled=false})
 }

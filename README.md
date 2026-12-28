@@ -94,6 +94,18 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in a root `.env.local` file
 
 With no configuration or an unavailable initial feed, notes stay on the device and never post automatically. The form limits notes to 500 characters, waits 15 seconds between submissions and rejects immediate duplicates. These browser controls only apply to the form.
 
+### Portal analytics
+
+Run [supabase/analytics.sql](supabase/analytics.sql) once in the same Supabase SQL Editor. It creates the event table and the `portal_analytics` function for all-time totals. The anonymous client can insert events and request aggregate counts. Individual events are private. No service key is needed in the browser.
+
+Open the portal with `#/admin`, `//#/admin` or `?admin=1`. Changing the hash to include `admin` also opens the dashboard without a refresh. The dashboard uses `VITE_ADMIN_USER` and `VITE_ADMIN_PASS`, with built-in defaults when unset. Rebuild after changing the variables. The sign-in flag lasts for the tab session. **This is a client-side UI gate.** The browser checks a salted password verifier and requires HTTPS or localhost for login. Anyone with the public API key can query the totals or submit events. Use server-side authentication and authorization before relying on confidential data or trusted counts.
+
+- A visit is one tab session, including reloads. Opening the admin route directly adds no visit. The player split counts each session once, even after multiple launches. Playtime counts complete 30-second intervals of active embedded gameplay. The dashboard shows averages across all visitors and across players.
+- A QR view is counted the first time at least half the QR is visible on a page. Tip clicks are self-reported. Log each verified UPI payment manually. This counter stays in the current browser.
+- Offline events queue in local storage and retry when the connection returns, on subsequent visits or events, and on dashboard refresh. When unavailable, global metrics and comments independently fall back to this browser’s data. The dashboard identifies each source.
+
+Run `node tools/check-admin.mjs` for the mocked browser checks. As with `tools/check-driver-log.mjs`, set `BROWSER_CHANNEL` if using a browser other than Edge.
+
 ## MIT License & Attribution
 
 TRUCK SIMULATOR — Heavy Haul Edition builds on Leon Lin’s open-source [STRADA — Passo Sera](https://github.com/Leonxlnx/Strada). The original copyright is **Copyright (c) 2026 Leonxlnx and Strada contributors**.
