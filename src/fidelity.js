@@ -6,13 +6,18 @@ export const mobile=mobileDevice(globalThis.navigator?.maxTouchPoints,globalThis
   globalThis.matchMedia?.('(pointer:coarse)').matches)
 
 export function pixelRatio(view,handheld,dpr){
-  return Math.min(dpr,handheld||view.scale<1?1:1.25)
+  return Math.min(dpr,handheld?1.5:view.scale<1?1:1.25)
 }
 
 // Budgets expressed in world space. Only pixel density responds to frame
 // time: the view of a hillside must not change when the GPU gets busy.
 function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,wingWidth=256,wingHeight=512){
+  const minScale=mobile?.95:0
   if(mobile){
+    // DPR bounds the mobile framebuffer. A second area cap would silently
+    // take larger phones and tablets below the dynamic resolution floor.
+    scale=1
+    pixels=Infinity
     wingWidth=128
     wingHeight=256
     forest=250
@@ -23,13 +28,12 @@ function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,fo
       back=280
       shadow=1024
       probe=192
-      pixels=1280000
     }
   }
   const road=Math.ceil(ahead/80)
   const rear=Math.ceil(back/80)
   const sight=mobile?250:Math.round(ahead*.908)
-  return Object.freeze({label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,road,rear,sight,wingWidth,wingHeight})
+  return Object.freeze({label,scale,minScale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,road,rear,sight,wingWidth,wingHeight})
 }
 export const profiles=Object.freeze([
   //             size   pixel cap  road  cube air   sun   near    road rear wood 3D  forks rock plant
@@ -51,20 +55,13 @@ export function pixelBudget(index,adaptive,parked,dynamic=index===0){
   const view=profiles[index]||profiles[0]
   const ceiling=view.scale||1
   const driving=dynamic&&!parked
-  const scale=driving?Math.min(ceiling,adaptive):ceiling
+  const scale=driving?Math.max(view.minScale,Math.min(ceiling,adaptive)):ceiling
   let mirrorScale=index===0?(scale>.93?.463:.354):view.mirror
   if(parked&&mirrorScale)mirrorScale=Math.max(mirrorScale,.712)
   // A wet road only samples the low frequencies of the reflection.
   // Scale this pass separately while protecting the finest preset at rest.
   if(driving&&scale<1)mirrorScale=Math.min(mirrorScale,.219+scale*.363)
   return {view,scale,mirrorScale,driving}
-}
-
-// Limit the offscreen buffers on high-DPI handsets, independently of photo export.
-export function renderPixelCap(view,handheld){
-  if(handheld&&view===profiles[0])return 1280000
-  if(handheld&&view===profiles[1])return 960000
-  return view.pixels
 }
 
 // Preserve automatic scaling when a dense display is already pixel-capped.

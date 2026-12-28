@@ -6,6 +6,7 @@ import {PalmView} from '../src/palm-view.js'
 import {palmSite} from '../src/palms.js'
 import {Renderer} from '../src/renderer.js'
 import {profiles} from '../src/fidelity.js'
+import {resolutionPlan,nextScale} from '../src/driving-resolution.js'
 import {LENGTH} from '../src/route.js'
 
 test('Wing glass uses the correct inboard edge, FOV and aspect on a banked turn',()=>{
@@ -85,5 +86,40 @@ test('High-DPI presentation and scene buffers cap at 1.25x without limiting phot
     Renderer.prototype.resize.call(host)
     assert.deepEqual(sizes.wing,[width,height])
     assert.equal(host.u.planarRoad.value,index!==1)
+  }
+})
+
+test('Mobile presets render at full 1.5x, with a 95% floor even on large touch screens',async t=>{
+  const previous=globalThis.window
+  globalThis.window={devicePixelRatio:3,innerWidth:390}
+  t.after(()=>{if(previous===undefined)delete globalThis.window
+    else globalThis.window=previous})
+  const phone=await import('../src/fidelity.js?phone')
+  const sizes={},record=key=>(w,h)=>{sizes[key]=[w,h]}
+  const host={handheld:true,canvas:{clientWidth:1200,clientHeight:800},camera:new PerspectiveCamera(),
+    u:{planarRoad:{}},r:{getPixelRatio:()=>sizes.ratio,setPixelRatio:d=>{sizes.ratio=d},
+      setSize:(w,h)=>{sizes.out=[w*sizes.ratio,h*sizes.ratio]}},mainTarget:{setSize:record('main')},
+    mirrorTex:{setSize:record('wet')},cockpit:{wings:[{target:{setSize:record('wing')}}]},
+    optics:{resize(){}},adaptive:true}
+  assert.equal(phone.profiles[phone.defaultQuality].label,'Mobile Performance')
+  for(const [index,view] of phone.profiles.entries()){
+    const plan=resolutionPlan(view,1200,800,1.5)
+    assert.deepEqual(plan,{floor:.95,initial:1,maxScale:1})
+    assert.equal(nextScale(1,plan,{seconds:1,steady:28},60,50),.95)
+    assert.equal(nextScale(.95,plan,{seconds:1,steady:60},60,6),1)
+    assert.equal(view.forest,250)
+    for(const [input,parked,dynamic,expected] of [
+      [1,false,true,1],[.3,false,true,.95],[.3,true,true,1],[.3,false,false,1]
+    ]){
+      const budget=phone.pixelBudget(index,input,parked,dynamic)
+      assert.equal(budget.scale,expected)
+      Object.assign(host,budget,{adaptive:budget.driving})
+      Renderer.prototype.resize.call(host)
+      assert.equal(sizes.ratio,1.5)
+      assert.deepEqual(sizes.main,[1800*expected,1200*expected])
+      assert.deepEqual(sizes.out,sizes.main)
+      assert.deepEqual(sizes.wing,[128,256])
+      assert(sizes.wet[0]<=1200&&sizes.wet[1]<=800)
+    }
   }
 })

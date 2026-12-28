@@ -6,8 +6,9 @@ import {resolutionDelta} from './pacing.js'
 const {min,max,sqrt,round}=Math
 const limit=(v,a,b)=>min(b,max(a,v))
 export function resolutionPlan(profile,width,height,dpr,rate=60){
-  const area=min(max(4,width*height*dpr*dpr),profile.pixels)
   const maxScale=profile.scale||1
+  if(profile.minScale)return {floor:profile.minScale,initial:maxScale,maxScale}
+  const area=min(max(4,width*height*dpr*dpr),profile.pixels)
   // Keep the dynamic range on small windows and 2x displays. A 4K monitor
   // need not start a drive by shading four times the pixels of a HD screen.
   const floor=min(maxScale,limit(sqrt(530000/area),.31,.69))

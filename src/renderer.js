@@ -16,7 +16,7 @@ import {loadCrinale} from './crinale.js'
 import {ondaData} from './onda.js'
 import {Riva} from './riva.js'
 import {readRiva} from './riva-records.js'
-import {profiles,mobile,pixelRatio,pixelBudget,renderPixelCap,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
+import {profiles,mobile,pixelRatio,pixelBudget,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
 import {reflectionBand} from './reflection-band.js'
 import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
@@ -373,7 +373,7 @@ export class Renderer {
     const dpr=pixelRatio(this.view,this.handheld,window.devicePixelRatio)
     if(this.r.getPixelRatio()!==dpr)this.r.setPixelRatio(dpr)
     const factor=exportPixels?Math.min(4096/Math.max(this.width,this.height),Math.sqrt(exportPixels/(this.width*this.height))):
-      Math.min(this.handheld?1:1.25,screenScale(this.width,this.height,dpr,this.scale,renderPixelCap(this.view,this.handheld)))
+      Math.min(this.handheld?dpr:1.25,screenScale(this.width,this.height,dpr,this.scale,this.view.pixels))
     const w=Math.max(2,Math.round(this.width*factor)),h=Math.max(2,Math.round(this.height*factor))
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
@@ -395,7 +395,10 @@ export class Renderer {
     this.u.planarRoad.value=this.mirrorScale>0
     if(this.u.planarRoad.value){
       const ms=exportPixels?Math.max(.748,this.mirrorScale):this.mirrorScale
-      this.mirrorTex.setSize(Math.max(144,Math.round(ms*w)),Math.max(108,Math.round(ms*h)))
+      // Keep the wet-road reflection at its previous mobile pixel budget.
+      const lowCost=this.handheld&&!exportPixels
+      const mw=lowCost?Math.min(w,this.width):w,mh=lowCost?Math.min(h,this.height):h
+      this.mirrorTex.setSize(Math.max(144,Math.round(ms*mw)),Math.max(108,Math.round(ms*mh)))
     }else this.mirrorTex.setSize(1,1)
     // A resolution change needs a fresh road mirror. It leaves the actual
     // positions of the sun, probe and vehicle unchanged. Preserve those

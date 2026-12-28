@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mobile} from './fidelity.js'
 import {gearLabel} from './shifter.js'
 import {asset} from './asset.js'
 import {extent} from './chart-extent.js'
@@ -18,10 +19,10 @@ function canvas(width,height){
 
 // STRADA's resolve pass reads display-space RGB. The low alpha tags an
 // opaque surface that moves with the cab for temporal reprojection.
-function panel(c,name){
+function panel(c,name,anisotropy=2){
   const map=new T.CanvasTexture(c.canvas)
   map.name=name
-  map.anisotropy=2
+  map.anisotropy=anisotropy
   return new T.ShaderMaterial({
     name,uniforms:{screenMap:{value:map}},
     vertexShader:`
@@ -288,7 +289,9 @@ export function createTruckDisplays(){
     label(badge,'I-SHIFT',128,136,34,silver,640,'center','wide')
     selector.uniforms.screenMap.value.needsUpdate=true
   }
-  const cluster=panel(face,'Truck instruments'),navigation=panel(map,'Passo Sera navigation')
+  // Three clamps anisotropy to the device limit when binding the texture.
+  const cluster=panel(face,'Truck instruments',mobile?8:2)
+  const navigation=panel(map,'Passo Sera navigation')
   const atlas=typeof Image==='undefined'?null:new Image()
   if(atlas)atlas.src=asset('./surface/relief.webp')
   const chart=canvas(512,320),lamps=telltales(),drawMap=navigationChart(chart,atlas)

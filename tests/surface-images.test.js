@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {SurfaceImages,mipSize} from '../src/surface-images.js'
-import {mobileDevice,pixelRatio,renderPixelCap,profiles} from '../src/fidelity.js'
-
-test('Only handheld Auto and Low cap the offscreen buffers below their desktop preset',()=>{
-  assert.deepEqual(profiles.map(p=>renderPixelCap(p,false)),profiles.map(p=>p.pixels))
-  assert.deepEqual(profiles.map(p=>renderPixelCap(p,true)),[1280000,960000,...profiles.slice(2).map(p=>p.pixels)])
-})
+import {mobileDevice,pixelRatio,profiles} from '../src/fidelity.js'
 
 test('Phone profiles leave signs, paint, road texture and instrument art intact',()=>{
   assert.equal(mobileDevice(0,375),true)
@@ -14,7 +9,8 @@ test('Phone profiles leave signs, paint, road texture and instrument art intact'
   assert.equal(mobileDevice(5,1400),true)
   assert.equal(mobileDevice(0,1400),false)
   for(const [i,view] of profiles.entries()){
-    assert.equal(pixelRatio(view,true,3),1)
+    assert.equal(pixelRatio(view,true,3),1.5)
+    assert.equal(pixelRatio(view,true,1.25),1.25)
     assert.equal(pixelRatio(view,false,2),i>=3?1.25:1)
   }
   assert.deepEqual(mipSize('luce.webp',6144,1536,true,8192),[3072,768])
