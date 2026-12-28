@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // The same three Blender specimens cover the western woodland, tall
 // creek banks and low verges. The opaque two-sided blades write depth in
 // the main camera only. No alpha cards or additional render targets.
@@ -58,7 +59,6 @@ export async function loadSottobosco(u){
     const m=new T.InstancedMesh(geo,mat,maximum)
     m.name=geo.name
     m.layers.set(7)
-    m.frustumCulled=false
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     m.renderOrder=2
     m.count=0
@@ -162,6 +162,7 @@ export async function loadSottobosco(u){
       if(m.visible){
         m.instanceMatrix.clearUpdateRanges()
         m.instanceMatrix.addUpdateRange(0,m.count*16)
+        updateBounds(m)
         m.instanceMatrix.needsUpdate=true
       }
     }

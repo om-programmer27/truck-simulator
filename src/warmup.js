@@ -40,13 +40,15 @@ export async function warmDevice(g,progress,interior=false){
     g.impactPrograms??=impactPrograms([g.car,g.reflector],g.crashes)
     main.splice(2,0,...g.impactPrograms,g.crashes.root)
   }
-  // Link the complete driver view early. A late cabin batch otherwise
-  // leaves one heavy program running on its own at the end of startup.
-  if(interior||g.cockpit?.root)main.splice(main.indexOf(g.stage),0,g.cockpit?.root)
-  // Only a few of the tunnels, timing gates, waterfalls and houses are
-  // visible at the first corner. Include their hidden meshes nevertheless.
-  main.push(scene,g.cockpit?.sunMap?.scene)
-  if(g.materials?.stream)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
+  // A truck starts at the pass. Hidden ports, the loading dock and the
+  // other camera's controls must not delay the first frame.
+  if(g.car.data?.isTruck){
+    main.push(g.crinale.root,g.tunnels.root,g.riva.root,g.understory.root,g.funivia.root)
+    if(interior)main.push(g.cockpit.root,g.wingTrailer)
+  }else{
+    main.push(scene,g.cockpit?.sunMap?.scene)
+    if(g.materials?.stream)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
+  }
   const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen)
   // Override materials for the two shadow passes.
   const rock=g.nature.sets[5]

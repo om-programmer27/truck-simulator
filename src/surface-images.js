@@ -7,9 +7,6 @@ import {asset} from './asset.js'
 const compact=new Set(['luce.webp','tramonto.webp','aretes.webp','treeline.webp',
   'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp'])
 
-export function handheld(coarse,width,height){
-  return !!coarse&&Math.min(width,height)>0&&Math.min(width,height)<=960
-}
 export function mipSize(file,w,h,small,maxSide){
   let shift=small&&compact.has(file)?1:0
   while(Math.max(w,h)/2**shift>maxSide&&shift<12)shift++

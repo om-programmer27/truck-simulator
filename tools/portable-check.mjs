@@ -49,7 +49,7 @@ const js=game.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1]
 assert(style&&js)
 assert.equal((game.match(/<script[^>]+src=/g)||[]).length,1,'unexpected external game chunks')
 const assets=names.filter(n=>/^(models|surface|sound|loading)\//.test(n))
-assert.deepEqual(new Set([...assets,'Truck.glb',js]),ordered)
+assert.deepEqual(new Set([...assets,'draco/draco_wasm_wrapper.js','draco/draco_decoder.wasm','Truck.glb',js]),ordered)
 assert(html.includes('<style>'+await readFile('dist/'+style,'utf8')+'</style>'))
 assert(!/@import|url\(\s*['"]?https?:/.test(await readFile('dist/'+style,'utf8')))
 let entry,progress=0
@@ -85,6 +85,11 @@ for(const n of nodes){
   const bytes=new Uint8Array(await r.arrayBuffer())
   total+=bytes.byteLength
   const hash=digest(bytes)
+  if(name.startsWith('draco/')){
+    assert.equal(hash,digest(await readFile('node_modules/three/examples/jsm/libs/draco/gltf/'+path.basename(name))))
+    URL.revokeObjectURL(src)
+    continue
+  }
   assert.equal(hash,digest(await readFile('dist/'+name)),'dist mismatch '+name)
   if(name!==js)assert.equal(hash,digest(await readFile('public/'+name)),'public mismatch '+name)
   else{

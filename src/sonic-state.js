@@ -26,7 +26,7 @@ export function railAt(d,side){
 // Contact areas use an offline area average of the two source masks.
 // Transparent texels still hold data. No texture upload or GPU readback
 // is needed to bring the tyres, spray and audio online before launch.
-async function mask(){
+export async function contactMask(){
   const n=128
   const res=await binary('./models/contact.bin')
   const data=new Uint8Array(await res.arrayBuffer())
@@ -42,10 +42,10 @@ async function mask(){
 
 // Match the puddle and lane wear terms in surface.js at all four contact
 // patches. Tyres average over the fine asphalt grain.
-export async function readSurface(maps){
+export async function readSurface(maps,pending){
   if(!maps?.weather?.value||!maps.fields?.value)return null
   try{
-    const sample=await mask()
+    const sample=await (pending??contactMask())
     if(!sample)return null
     return (l,d)=>{
       const lane=abs(l)

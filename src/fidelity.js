@@ -1,9 +1,34 @@
+// Select once so rotation and fullscreen changes keep the same stream budgets.
+export function mobileDevice(touches,width,coarse=false){
+  return touches>0||(width>0&&width<=768)||(coarse&&width<=1024)
+}
+export const mobile=mobileDevice(globalThis.navigator?.maxTouchPoints,globalThis.window?.innerWidth,
+  globalThis.matchMedia?.('(pointer:coarse)').matches)
+
+export function pixelRatio(view,handheld,dpr){
+  return Math.min(dpr,handheld||view.scale<1?1:1.25)
+}
+
 // Budgets expressed in world space. Only pixel density responds to frame
 // time: the view of a hillside must not change when the GPU gets busy.
 function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,wingWidth=256,wingHeight=512){
+  if(mobile){
+    wingWidth=128
+    wingHeight=256
+    forest=250
+    stone=Math.min(stone,205)
+    if(label==='Auto'){
+      label='Mobile Performance'
+      ahead=480
+      back=280
+      shadow=1024
+      probe=192
+      pixels=1280000
+    }
+  }
   const road=Math.ceil(ahead/80)
   const rear=Math.ceil(back/80)
-  const sight=Math.round(ahead*.908)
+  const sight=mobile?250:Math.round(ahead*.908)
   return Object.freeze({label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,forest,crown,limbs,stone,verge,road,rear,sight,wingWidth,wingHeight})
 }
 export const profiles=Object.freeze([
@@ -18,7 +43,7 @@ export const profiles=Object.freeze([
 ])
 export const qualityNames=profiles.map(q=>q.label)
 // Preserve saved profile indices and the extended Video menu choices.
-export const defaultQuality=2
+export const defaultQuality=mobile?0:2
 export function nextQuality(index){
   return index===1?2:index===2?3:1
 }

@@ -5,6 +5,7 @@ import {noticeFiles} from './tools/license-notices.mjs'
 // tools/portable.mjs embeds a single entry (including Three and both
 // inline workers) as a blob URL. Keep a size warning for that whole file.
 export default defineConfig({
+  worker:{format:'es'},
   build:{
     chunkSizeWarningLimit:2048,
     modulePreload:{polyfill:false},

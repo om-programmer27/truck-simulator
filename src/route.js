@@ -118,9 +118,12 @@ const nodes=[
   [9913.3342,-0.4643322],[9948.5708,-0.4387939],[10081.3366,0.6340504],[10216.6549,-0.5850329],
   [10327.2874,-0.4969455],[10440.5799,0.4697568],[10555.2224,-0.3732889],[10766.2063,0.0694548]
 ]
-function buildPath(){
+async function buildPath(){
   let gi=0,hi=0
+  // Other modules read the completed survey during initialization.
+  // Yield only on the UI thread, before publishing any route queries.
   for(let i=0;i<size;i++){
+    if(i&&i%3072===0&&typeof document!=='undefined')await new Promise(resolve=>setTimeout(resolve,0))
     const d=i-pad
     while(d>nodes[gi+1][0])gi++
     while(d>elevation[hi+1][0])hi++
@@ -142,7 +145,7 @@ function buildPath(){
   const ox=X[pad],oz=Z[pad]
   for(let i=0;i<size;i++){X[i]-=ox;Z[i]-=oz}
 }
-buildPath()
+await buildPath()
 const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
 export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
 export function roadPoint(d,l=0,h=0,target=new Vector3()){

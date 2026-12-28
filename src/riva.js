@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // Riva • Lago di Sera to Punta Stella. Three layers use the game's original
 // Blender scree and foliage swatches. A fourth draw fits the tree bases
 // to the relief beneath the car.
@@ -63,7 +64,6 @@ export class Riva{
       mesh.layers.set(7)
       mesh.count=0
       mesh.visible=false
-      mesh.frustumCulled=false
       mesh.renderOrder=i===0?0:4
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       this.root.add(mesh)
@@ -147,6 +147,7 @@ export class Riva{
       mesh.count=n/16
       mesh.visible=n!==0
       if(n){
+        updateBounds(mesh)
         attr.clearUpdateRanges()
         attr.addUpdateRange(0,n)
         attr.needsUpdate=true

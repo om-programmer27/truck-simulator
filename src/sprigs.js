@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // Branchlets grow from an actual terminal socket on the detailed tree mesh.
 // Their light-facing local frame is built once on load. One instance matrix
 // carries its transform, warm/cold pigment ratio and branch phase.
@@ -97,7 +98,6 @@ export async function loadSprigs(u,habitat){
   const draw=geometry.map((g,i)=>{
     const mesh=new T.InstancedMesh(g,mat,limits[i])
     mesh.name=i?'Abete':'Acero'
-    mesh.frustumCulled=false
     mesh.layers.set(7)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.renderOrder=3
@@ -170,6 +170,7 @@ export async function loadSprigs(u,habitat){
           shape[15]=color[offset+2]
           assembly.toArray(buffer.array,16*j)
         }
+        updateBounds(m)
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0,16*m.count)
         buffer.needsUpdate=true

@@ -53,7 +53,6 @@ export class BankLayers{
     this.layers=geos.map((geo,id)=>{
       const mesh=new T.InstancedMesh(geo,material,budgets[id])
       mesh.name=title.split(' ')[0]+' • '+names[id]
-      mesh.frustumCulled=false
       mesh.layers.set(3)
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.setColorAt(0,new T.Color())

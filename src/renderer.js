@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {boscoData} from './bosco.js'
-import {handheld,SurfaceImages} from './surface-images.js'
+import {SurfaceImages} from './surface-images.js'
 import {collectLamps} from './lamp-field.js'
 import {PhotoLens} from './lens.js'
 import {orbitCamera} from './orbit.js'
@@ -16,7 +16,7 @@ import {loadCrinale} from './crinale.js'
 import {ondaData} from './onda.js'
 import {Riva} from './riva.js'
 import {readRiva} from './riva-records.js'
-import {profiles,renderPixelCap,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
+import {profiles,mobile,pixelRatio,pixelBudget,renderPixelCap,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
 import {reflectionBand} from './reflection-band.js'
 import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
@@ -63,11 +63,12 @@ import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
 import {CHUNK,roadPoint,heading,grade,bank,clamp,smooth,blend,tunnels,tunnelShade,mix} from './route.js'
 
+const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0))
 const V=T.Vector3
 const paintFaces=[2,4,0,5,2,1,4,3]
 const noTraffic=[]
 function inTrafficRange(t,d,back,orbit){
-  return t.active&&Math.abs(t.d-d)<278&&(t.d>d-back||orbit)
+  return t.active&&Math.abs(t.d-d)<(mobile?250:278)&&(t.d>d-back||orbit)
 }
 const defaultViews=[
   null, // The articulated chase boom follows the road behind the trailer.
@@ -91,7 +92,7 @@ function gridDetail(geometry,coarse){
 }
 function release(g){
   g.removeFromParent()
-  g.traverse(o=>{if(o.userData.own)o.geometry.dispose()})
+  g.traverse(o=>{if(o.userData.own)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()})
 }
 export class Renderer {
   constructor(canvas,report){
@@ -99,6 +100,8 @@ export class Renderer {
     this.report=report
     this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false})
     this.r.toneMapping=T.ACESFilmicToneMapping
+    this.handheld=mobile
+    this.r.shadowMap.autoUpdate=false
     this.r.info.autoReset=false
     this.r.setClearColor(0x89949e)
     this.scene=new T.Scene()
@@ -145,27 +148,21 @@ export class Renderer {
     this.passLateral=new V()
   }
   async prepare(index=0,redraw){
-    this.handheld=handheld(globalThis.matchMedia?.('(pointer:coarse)').matches,this.canvas.clientWidth,this.canvas.clientHeight)
+    this.view=profiles[index]
     const images=this.images=new SurfaceImages(this.handheld,index,this.r.capabilities.maxTextureSize,redraw)
     this.landscape=new Landscape()
+    this.landscape.configure(this.view)
     this.landscape.warm(0)
-    let count=0
-    const notify=()=>this.report?.(++count/(surfaceFiles.length+24))
-    const [maps,data,habitat,lite,loam,windTable]=await Promise.all([
-      fetchMaps([...surfaceFiles,'botany.webp'],notify,images),
-      loadTruckGLTF().then(v=>{notify();return v}),habitatData(),
-      fetchFleet(vehicleData),boscoData().then(t=>{notify();return t}),ondaData().then(t=>{notify();return t})
-    ])
-    maps.bosco={value:loam}
-    maps.onda={value:windTable}
-    this.trafficData=[...lite.slice(0,3),...buildRoadFleet(lite)]
-    this.rival=new Rival(this.scene,lite)
-    this.trafficPool=new Map()
-    this.localCars=[]
-    this.standby=this.trafficData.map(()=>[])
-    this.trafficLookup=t=>this.trafficPool.get(t)
-    maps.signs={value:signage()}
+    const files=[...surfaceFiles,'botany.webp']
+    // Materials share these uniform objects even if the model finishes
+    // before its texture. Start all independent requests in the same turn.
+    const maps=Object.fromEntries([...files,'bosco','onda','signs'].map(f=>[f.split('.')[0],{value:null}]))
     this.preloadMaps=Object.keys(maps)
+    let count=0
+    const notify=()=>this.report?.(.7*++count/(files.length+20))
+    const truck=loadTruckGLTF()
+    const textures=fetchMaps(files,notify,images,maps)
+    const habitatTask=habitatData()
     this.rig=new LightRig(maps)
     this.u=this.rig.u
     this.soil=new SoilView(this.u)
@@ -176,46 +173,84 @@ export class Renderer {
     this.precipitation=new Rainfall(this.scene,this.u)
     this.crashes=new CrashFX(this.scene,this.u)
     this.u.crashLight={value:this.crashes.heat}
-    const [villages,bridges,basin,tunnels,funivia,stella,forte,wings,porto,ivy,sprigs,cascade,observatory,timing,understory,relief,strata,bankBeds,crinale,coast]=await Promise.all([
-      loadVillages(this.u,this.r,images),loadBridges(this.u,images),loadBasin(this.u),
-      loadTunnels(this.u,images),loadFunivia(this.u),loadStella(this.u,images),loadForte(this.u,images),loadWings(this.u),loadPorto(this.u),loadIvy(this.u),loadSprigs(this.u,habitat),loadCascata(this.u),loadObservatory(this.u),loadTiming(this.u),loadSottobosco(this.u),falesiaData(),pietraData(),argineData(),loadCrinale(this.u),readRiva()
-    ].map(pending=>Promise.resolve(pending).then(result=>{notify();return result})))
+    this.materials=surfaceMaterials(this.u)
+    this.setupPost()
+    // Queue the long film, atmosphere and pavement links during asset I/O.
+    // warmDevice will query these same programs after the rig is assembled.
+    if(this.r.extensions.has('KHR_parallel_shader_compile')){
+      const [resolve,isolate,scatter,film,air]=this.optics.passes
+      this.r.compile(film,this.camera,this.scene)
+      const group=new T.Group()
+      group.children=[resolve,isolate,scatter,air,this.sky]
+      for(const name of ['road','hill','hard','sign']){
+        group.children.push(new T.Mesh(this.sky.geometry,this.materials[name]))
+      }
+      this.r.setRenderTarget(this.mainTarget)
+      try{this.r.compile(group,this.camera,this.scene)}
+      finally{this.r.setRenderTarget(null)}
+    }
+    const [data,habitat,lite,loam,windTable,
+      villages,basin,tunnels,funivia,wings,ivy,sprigs,cascade,
+      timing,understory,relief,strata,bankBeds,crinale,coast]=await Promise.all([
+      truck,habitatTask,fetchFleet(vehicleData),boscoData(),ondaData(),
+      loadVillages(this.u,this.r,images),loadBasin(this.u),
+      loadTunnels(this.u,images),loadFunivia(this.u),
+      loadWings(this.u),loadIvy(this.u),
+      habitatTask.then(h=>loadSprigs(this.u,h)),loadCascata(this.u),
+      loadTiming(this.u),loadSottobosco(this.u),falesiaData(),pietraData(),argineData(),
+      loadCrinale(this.u),readRiva(),textures
+    ].map(async pending=>{
+      const result=await pending
+      if(pending!==textures)notify()
+      return result
+    }))
+    maps.bosco.value=loam
+    maps.onda.value=windTable
+    await yieldTask()
+    maps.signs.value=signage()
+    this.trafficData=[...lite.slice(0,3),...buildRoadFleet(lite)]
+    this.rival=new Rival(this.scene,lite)
+    this.trafficPool=new Map()
+    this.localCars=[]
+    this.standby=this.trafficData.map(()=>[])
+    this.trafficLookup=t=>this.trafficPool.get(t)
+    this.report?.(.74)
+    await yieldTask()
     this.crinale=crinale
     this.scene.add(crinale.root)
-    this.forte=forte
     this.wings=wings
-    this.porto=porto
     this.understory=understory
     this.ivy=ivy
     this.sprigs=sprigs
     this.cascade=cascade
-    this.observatory=observatory
     this.timing=timing
-    this.scene.add(observatory.root,timing.root)
-    basin.root.add(forte.root,wings.root,porto.root)
-    this.stella=stella
+    this.scene.add(timing.root)
+    basin.root.add(wings.root)
     this.funivia=funivia
     this.villages=villages
-    this.bridges=bridges
     this.tunnels=tunnels
     this.basin=basin
-    basin.crossings=bridges.root
+    this.report?.(.76)
+    await yieldTask()
     this.cockpit=this.truckCockpit=createTruckCockpit(this.u,data.wipers)
     this.wingTrailer=mirrorTrailer(this.u)
     this.scene.add(this.wingTrailer)
-    this.scene.add(villages.root,bridges.root,basin.root,this.cockpit.root,tunnels.root,funivia.root,stella.root)
-    this.materials=surfaceMaterials(this.u)
+    this.scene.add(villages.root,basin.root,this.cockpit.root,tunnels.root,funivia.root)
     this.bay=loadingBay(this.materials)
     this.scene.add(this.bay.mesh)
-    this.palms=new PalmView(this.stage,this.materials.hard)
+    this.report?.(.79)
+    await yieldTask()
     this.nature=new Nature(habitat,this.u,this.landscape,relief,strata,bankBeds)
+    this.nature.spawn=true
     this.nature.view=this.view
     this.nature.density=this.view.density
     this.u.sight.value=this.view.sight
-    this.landscape.configure(this.view)
+    this.report?.(.82)
+    await yieldTask()
     this.riva=new Riva(habitat,this.u,coast)
     this.scene.add(this.riva.root,this.nature.root,ivy.root,sprigs.root,cascade.root,understory.root)
-    this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
+    const span=this.handheld?34:50
+    this.shadowCamera=new T.OrthographicCamera(-span,span,span,-span,1,238)
     this.sunCache=new SunCache()
     this.shadowDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
     this.shadowDepth.colorWrite=false
@@ -234,10 +269,61 @@ export class Renderer {
     this.cubeCam.layers.enable(3)
     this.data=lineup.map(({name},id)=>({...data,id,variant:id,label:name}))
     await this.changeCar(0)
-    this.setupPost()
-    this.resize()
+    const {scale,mirrorScale}=pixelBudget(index,1,true)
+    this.setFidelity(this.view,scale,mirrorScale)
+    this.report?.(.85)
+    // Assemble one terrain packet at a time. On browsers without a
+    // worker, even the fallback scatter jobs return control between tiles.
+    const {rear,road}=this.view
+    const first=-3,last=this.spawnEnd=Math.ceil((this.nature.forestRange(0,false)+14)/CHUNK)
+    const total=rear+road+1+last-first+2
+    let done=0
+    const step=async()=>{
+      this.report?.(.85+.15*++done/total)
+      await yieldTask()
+    }
+    for(let k=first;k<=last;k++){
+      this.landscape.get('grove',k)
+      await step()
+    }
+    this.soil.update(this.landscape,0)
+    await step()
+    for(let k=-rear;k<=road;k++){
+      this.addRoad(k)
+      await step()
+    }
     this.stream(0,true)
-    notify()
+  }
+  async extendSpawn(redraw){
+    await yieldTask()
+    this.palms??=new PalmView(this.stage,this.materials.hard)
+    const view=this.view
+    for(let k=this.spawnEnd+1;k<=Math.ceil((view.forest+14)/CHUNK);k++){
+      if(this.index!==0||this.view!==view)break
+      this.nature.silhouettes(this.landscape.get('grove',k))
+      await yieldTask()
+    }
+    this.nature.spawn=false
+    this.nature.last=-Infinity
+    redraw()
+    // The first bridge is at 1,832 m. Keep remote buildings and their
+    // atlases off the startup path, then install them in survey order.
+    const {u,images,scene,basin}=this
+    const distant=[
+      ['bridges',loadBridges,scene],['forte',loadForte,basin.root],
+      ['observatory',loadObservatory,scene],['porto',loadPorto,basin.root],
+      ['stella',loadStella,scene]
+    ]
+    for(const [name,load,parent] of distant){
+      await yieldTask()
+      try{
+        const object=await load(u,images)
+        this[name]=object
+        parent.add(object.root)
+        if(name==='bridges')basin.crossings=object.root
+        if(this.index>0)redraw()
+      }catch(error){console.warn('Could not load '+name,error)}
+    }
   }
   async changeCar(id,tint=lineup[id].tint){
     this.crashes?.reset()
@@ -284,10 +370,10 @@ export class Renderer {
   resize(exportPixels=0){
     this.width=Math.max(2,this.canvas.clientWidth);this.height=Math.max(2,this.canvas.clientHeight)
     const ratio=this.width/this.height
-    const dpr=Math.min(window.devicePixelRatio,1.5)
+    const dpr=pixelRatio(this.view,this.handheld,window.devicePixelRatio)
     if(this.r.getPixelRatio()!==dpr)this.r.setPixelRatio(dpr)
     const factor=exportPixels?Math.min(4096/Math.max(this.width,this.height),Math.sqrt(exportPixels/(this.width*this.height))):
-      Math.min(1.5,screenScale(this.width,this.height,dpr,this.scale,renderPixelCap(this.view,this.handheld)))
+      Math.min(this.handheld?1:1.25,screenScale(this.width,this.height,dpr,this.scale,renderPixelCap(this.view,this.handheld)))
     const w=Math.max(2,Math.round(this.width*factor)),h=Math.max(2,Math.round(this.height*factor))
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
@@ -298,7 +384,10 @@ export class Renderer {
     if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW/dpr,outH/dpr,false)
     this.mainTarget.setSize(w,h)
     const {wingWidth,wingHeight}=this.view
-    for(const {target} of this.cockpit.wings)target.setSize(wingWidth,wingHeight)
+    for(const {target} of this.cockpit.wings){
+      if(target.width!==wingWidth||target.height!==wingHeight)this.wingMask=0
+      target.setSize(wingWidth,wingHeight)
+    }
     const {detail:density}=effectPlan(this.view,this.scale,this.adaptive,exportPixels)
     this.optics.resize(w,h,density,outW,outH)
     // Resolve subpixel rails and wires while stopped. During a drive the
@@ -314,6 +403,13 @@ export class Renderer {
     this.mirrorMark=-Infinity
     this.optics.valid=false
   }
+  addRoad(i){
+    const g=corridor(i*CHUNK,this.materials,this.landscape.get('road',i))
+    this.chunks.set(i,g)
+    this.stage.add(g)
+    g.updateMatrixWorld(true)
+    g.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false})
+  }
   stream(d,jump=false){
     const c=Math.floor(d/CHUNK)
     if(this.index===c&&!jump)return
@@ -323,19 +419,13 @@ export class Renderer {
     for(const [k,g] of this.chunks)if(k<c-rear||k>c+road){
       this.chunks.delete(k);release(g)
     }
-    for(let i=c-rear;i<=c+road;i++)if(!this.chunks.has(i)){
-      const g=corridor(i*CHUNK,this.materials,this.landscape.get('road',i))
-      this.chunks.set(i,g)
-      this.stage.add(g)
-      g.updateMatrixWorld(true)
-      g.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false})
-    }
+    for(let i=c-rear;i<=c+road;i++)if(!this.chunks.has(i))this.addRoad(i)
     this.bands.sync(this.chunks,c,road)
     this.roadGroups.length=0
     for(const group of this.chunks.values())this.roadGroups.push(group)
   }
   visible(d,back,ahead,compact=false){
-    this.palms.select(d,back,ahead,compact)
+    this.palms?.select(d,back,this.handheld?Math.min(ahead,250):ahead,compact)
     for(let i=0;i<this.roadGroups.length;i++){
       const g=this.roadGroups[i]
       const offset=g.userData.start-d
@@ -350,8 +440,12 @@ export class Renderer {
         const {contour,worksFull}=g.userData
         const distant=contour&&(compact||this.adaptive&&this.longRails!==false&&Math.abs(offset)>230&&
           works.boundingSphere.distanceToPoint(this.camera.position)>Math.max(156,this.mainTarget.height*.225))
-        works.drawRange.start=distant?worksFull:0
-        works.drawRange.count=distant?contour:far?worksCount:worksFull
+        const {beams,sheetCount}=g.userData
+        const instanced=beams&&!distant&&!this.scene.overrideMaterial&&!this.barriers.active.has(g)
+        if(beams)for(const beam of beams)beam.visible=!!instanced
+        const skip=instanced?sheetCount:0
+        works.drawRange.start=distant?worksFull:skip
+        works.drawRange.count=distant?contour:(far?worksCount:worksFull)-skip
       }
     }
   }
@@ -503,7 +597,7 @@ export class Renderer {
     const u=this.u,c=this.shadowCamera
     this.shadowTex=plan.target
     if(plan.first){
-      const center=roadPoint(plan.anchor+28,0,3.8,this.passPoint)
+      const center=roadPoint(plan.anchor+8,0,3.8,this.passPoint)
       const dir=this.passDirection.copy(u.sun.value)
       dir.y=mix(.537,.354,u.dusk.value)
       c.position.copy(center).addScaledVector(dir,116)
@@ -578,28 +672,29 @@ export class Renderer {
   }
   drawWings(d,around){
     const {r,u,cockpit,wingTrailer}=this
-    const auto=r.shadowMap.autoUpdate,sight=u.sight.value
+    const sight=u.sight.value,shade=u.shadePixel.value
     // Reuse the published SunCache. Neither wing requests shadow work,
     // a paint probe update, wet-road recursion or a post-processing chain.
-    r.shadowMap.autoUpdate=false
+    if(this.handheld)u.shadePixel.value=0
     u.passId.value=4
     u.sight.value=134
     try{
       wingTrailer.matrixWorld.copy(this.car.trailer.matrixWorld)
       this.visible(d,140,6,true)
-      this.bridges.update(d,this.view,around,true)
+      this.bridges?.update(d,this.view,around,true)
       this.tunnels.update(d,this.view,around,true)
       this.nature.selectPass(4)
-      // One persistent image per side. At 60 Hz each pane gets 30 updates.
-      const wing=cockpit.wings[this.frame&1]
+      const side=(this.frame>>(this.handheld?1:0))&1
+      const wing=cockpit.wings[side]
+      this.wingMask|=1<<side
       wing.follow(cockpit.root)
       u.eyePos.value.copy(wing.camera.position)
       r.setRenderTarget(wing.target)
       r.render(this.scene,wing.camera)
     }finally{
-      r.shadowMap.autoUpdate=auto
+      u.shadePixel.value=shade
       u.sight.value=sight
-      this.bridges.update(d,this.view,around)
+      this.bridges?.update(d,this.view,around)
       this.tunnels.update(d,this.view,around)
       u.eyePos.value.copy(this.camera.position)
       u.passId.value=0
@@ -623,15 +718,15 @@ export class Renderer {
     this.barriers.apply(s.rails,this.chunks,this.index)
     this.rig.update(d,time)
     this.u.timedRun.value=Number(!!(s.racing||s.competing))
-    this.forte.update(d,time)
+    this.forte?.update(d,time)
     this.cascade.update(d,this.nature.density)
-    this.observatory.update(d,time)
+    this.observatory?.update(d,time)
     this.timing.update(s)
-    this.porto.update(d,time)
+    this.porto?.update(d,time)
     this.wings.update(d,time)
     this.villages.update(d)
     this.funivia.update(d,time)
-    this.stella.update(d,time)
+    this.stella?.update(d,time)
     this.bay.update(s)
     this.fuelMarkers.visible=stationGap(d)<340
     const shutter=this.motion&&!still&&!orbit
@@ -647,10 +742,10 @@ export class Renderer {
     collectLamps(this.u.lampOutput.value,this.car,this.localCars)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
-    const economy=this.view===profiles[1]||this.view===profiles[2]
+    const economy=this.handheld||this.view===profiles[1]||this.view===profiles[2]
     wheelDetail(this.camera,economy&&!around&&this.camIndex<2)
     this.crinale.update(d,this.view,around)
-    this.bridges.update(d,this.view,around)
+    this.bridges?.update(d,this.view,around)
     this.tunnels.update(d,this.view,around)
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)
     this.soil.update(this.landscape,d)
@@ -658,7 +753,10 @@ export class Renderer {
     this.sprigs.update(this.nature,around,this.force)
     this.understory.update(this.nature,around,this.force,this.camera)
     this.riva.update(this.nature,around,this.force,this.camera)
-    const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
+    // SunCache renders a custom depth atlas. Throttle actual GPU writes
+    // while still advancing the history blend every frame.
+    const refresh=this.force||still||!(this.frame&1)||Math.abs(d-this.lightMark)>26
+    const request=refresh&&this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
     this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
     if(request)this.shadow(request)
     this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
@@ -686,10 +784,10 @@ export class Renderer {
     this.hadOrbit=!!orbit
     this.wasLooking=this.look.enabled
     this.wasIncident=this.incident
-    // A parked cab may otherwise freeze after one draw with a newly
-    // allocated pane still blank. Finish the pair on the next frame.
-    this.wingsPending=this.cockpit.root.visible&&(!wasInCab||this.force)
-    if(this.cockpit.root.visible)this.drawWings(d,around)
+    // A stationary frame must not freeze with a newly allocated pane blank.
+    if(!wasInCab||this.force)this.wingMask=0
+    if(this.cockpit.root.visible&&(!this.handheld||!(this.frame&1)))this.drawWings(d,around)
+    this.wingsPending=this.cockpit.root.visible&&this.wingMask!==3
     this.nature.selectPass(0)
     this.optics.expose(this.camera,this.car,time,reframe,still||!!orbit||time===0,this.motion,0,this.lens)
     this.prevView=this.camIndex

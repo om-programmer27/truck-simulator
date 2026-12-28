@@ -7,7 +7,7 @@ import {tunnelLampColors} from './tunnels-light.js'
 import {mix,smooth,blend,forests,tunnels,ranges,tunnelShade} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
-export async function fetchMaps(names,onLoad,images){
+export async function fetchMaps(names,onLoad,images,slots={}){
   const items=await Promise.all(names.map(async n=>{
     const f=n.includes('.')?n:n+'.png'
     const t=await materialImage(f,images)
@@ -18,7 +18,9 @@ export async function fetchMaps(names,onLoad,images){
     if(['weather','chip'].includes(key))t.anisotropy=8
     if(['bark','schist','slate'].includes(key))t.anisotropy=2
     onLoad?.()
-    return [key,{value:t}]
+    const slot=slots[key]??{value:null}
+    slot.value=t
+    return [key,slot]
   }))
   return Object.fromEntries(items)
 }

@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 import * as T from 'three'
 import {meadowGeometry,meadowMaterial} from './meadow.js'
 import {crownMesh,relaxSprays} from './nature-lod.js'
@@ -106,7 +107,7 @@ export class Nature {
     this.meadow=meadowMaterial(u)
     this.sets=geos.map((geo,id)=>{
       const m=new T.InstancedMesh(geo,id===23?this.meadow:id>=5&&id<=10?this.rock:this.mat,id===23?640:id<5?162:id<11?932:id<17?2260:id===17?9670:320)
-      m.count=0;m.frustumCulled=false
+      m.count=0
       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
       m.setColorAt(0,new T.Color(1,1,1))
       m.instanceColor.setUsage(T.DynamicDrawUsage)
@@ -130,6 +131,7 @@ export class Nature {
     }
     this.stoneView=new StoneView(u.playerPos)
     this.groveView=new GroveView(this.sets,u.playerPos)
+    this.eye=new T.Vector3()
     this.last=-999
     this.density=1
     this.view=profiles[2]
@@ -160,6 +162,9 @@ export class Nature {
     this.pietra?.populate(this,origin,this.fx,this.fz,this.aperture,orbit,cut)
     this.falesia?.populate(this,origin,this.fx,this.fz,this.aperture,orbit,cut)
   }
+  forestRange(chunk,orbit){
+    return this.spawn&&chunk===0&&!orbit?Math.min(this.view.forest,320):this.view.forest
+  }
   populate(d,force=false,orbit=false,driver=false,camera=null){
     const rebuild=force||Math.abs(d-this.last)>=5.5||!!orbit!==this.orbit||
       driver!==this.driver||this.lastDensity!==this.density||this.cachedView!==this.view
@@ -179,15 +184,16 @@ export class Nature {
     this.last=d;this.orbit=!!orbit;this.driver=driver;this.lastDensity=this.density
     const view=this.cachedView=this.view
     const c=Math.floor(d/CHUNK),begin=c-(orbit?view.rear:driver?3:2)
-    const end=c+Math.ceil((view.forest+14)/CHUNK)
+    const forest=this.forestRange(c,orbit)
+    const end=c+Math.ceil((forest+14)/CHUNK)
     this.landscape.warm(c)
-    const eye=roadPoint(d)
+    const eye=roadPoint(d,0,0,this.eye)
     const angle=heading(d),fx=Math.sin(angle),fz=-Math.cos(angle)
     const density=this.density
     const aperture=camera?Math.max(.92,Math.tan(camera.fov*Math.PI/360)*camera.aspect+.193):2.73
     this.mat.uniforms.woodAnchor.value.set(eye.x,eye.z)
     this.mat.uniforms.woodScale.value=density
-    this.mat.uniforms.woodRange.value.set(view.limbs,view.crown*.59,view.crown,view.forest)
+    this.mat.uniforms.woodRange.value.set(view.limbs,view.crown*.59,view.crown,forest)
     const rearTrees=orbit?view.back-10:driver?148:125
     this.mat.uniforms.woodRear.value=rearTrees
     this.meadow.uniforms.grassRange.value=density
@@ -212,7 +218,7 @@ export class Nature {
         const depth=dz*fz+dx*fx
         if(id===17){
           const ahead=items[j+15]-d
-          if(ahead< -rearTrees-8||ahead>view.forest+9)continue
+          if(ahead< -rearTrees-8||ahead>forest+9)continue
         }else if(!orbit&&depth< -(driver&&id<=8?81:44))continue
         const range=Math.sqrt(dx*dx+dz*dz)
         const offset=Math.abs(dx*fz-dz*fx)
@@ -254,7 +260,7 @@ export class Nature {
           selected[(length-1)*STRIDE+3]=span
           continue
         }else{
-          if(range>view.forest+11||!driver&&items[j+11]===0&&range<Math.max(0,12*density-8.8))continue
+          if(range>forest+11||!driver&&items[j+11]===0&&range<Math.max(0,12*density-8.8))continue
           band=range<135?0:2
         }
         push(items,j,id,band)
@@ -280,6 +286,7 @@ export class Nature {
     this.updateRelief(orbit)
     for(const m of this.sets){
       m.total=m.count
+      updateBounds(m)
       upload(m.instanceMatrix,m.count)
       upload(m.instanceColor,m.count)
     }

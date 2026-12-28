@@ -5,6 +5,8 @@ import {Scene,Vector3} from 'three'
 import {Motor} from '../src/motor.js'
 import {Renderer} from '../src/renderer.js'
 import {LightRig} from '../src/light.js'
+import {Worker} from 'node:worker_threads'
+import {resolveObjectURL} from 'node:buffer'
 import {loadTruckGLTF} from '../src/truck-model.js'
 import {Drive,TICK} from '../src/drive.js'
 import {setup,stepChassis} from '../src/chassis.js'
@@ -142,8 +144,35 @@ test('Truck.glb pivots the box and tandem at the plate and parks them independen
   const shim=!globalThis.ProgressEvent
   if(shim)globalThis.ProgressEvent=class {}
   let data
+  // Run Three's actual Draco worker against its packaged decoder in Node.
+  const files=globalThis.__stradaFiles={}
+  for(const name of ['draco_wasm_wrapper.js','draco_decoder.wasm']){
+    const bytes=await readFile(new URL('../node_modules/three/examples/jsm/libs/draco/gltf/'+name,import.meta.url))
+    files['draco/'+name]=URL.createObjectURL(new Blob([bytes]))
+  }
+  const previous=globalThis.Worker
+  globalThis.Worker=class {
+    constructor(url){
+      this.ready=resolveObjectURL(url).text().then(source=>{
+        const worker=new Worker(`
+          const {parentPort}=require('node:worker_threads')
+          globalThis.self=globalThis
+          self.postMessage=(msg,buffers)=>parentPort.postMessage(msg,buffers)
+          parentPort.on('message',data=>self.onmessage({data}))
+          ${source}
+        `,{eval:true})
+        worker.on('message',data=>this.onmessage({data}))
+        return worker
+      })
+    }
+    postMessage(...args){this.ready.then(worker=>worker.postMessage(...args))}
+    terminate(){this.ready.then(worker=>worker.terminate())}
+  }
   try{data=await loadTruckGLTF(url)}
   finally{
+    globalThis.Worker=previous
+    for(const uri of Object.values(files))URL.revokeObjectURL(uri)
+    delete globalThis.__stradaFiles
     URL.revokeObjectURL(url)
     if(shim)delete globalThis.ProgressEvent
   }

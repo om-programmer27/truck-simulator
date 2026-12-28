@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // An instanced submission normally visits every vertex of every tree in
 // the packet, even behind the lens. Build a compact main-view stream while
 // keeping the full, stable survey for skylight, shadows and the wet road.
@@ -31,7 +32,7 @@ function prepare(host,id){
   mesh.instanceColor=new InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(DynamicDrawUsage)
   mesh.layers.mask=host.layers.mask
   mesh.name=host.name
-  mesh.frustumCulled=mesh.visible=mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+  mesh.visible=mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
   mesh.renderOrder=host.renderOrder
   mesh.count=0
   host.parent.add(mesh)
@@ -98,6 +99,7 @@ function write(batch,view,eye,planes,changed){
     col[i*3+1]=src[entry*3+1]
     col[i*3+2]=src[entry*3+2]
   }
+  updateBounds(mesh)
   upload(mesh.instanceMatrix,batch.matrixRange,size)
   upload(mesh.instanceColor,batch.colourRange,size)
 }

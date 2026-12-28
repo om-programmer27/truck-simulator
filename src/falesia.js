@@ -51,7 +51,6 @@ export class Falesia{
     this.layers=geos.map((geo,id)=>{
       const mesh=new T.InstancedMesh(geo,material,id<4?47:168)
       mesh.name='Falesia • '+['Naso','Gola','Corno','Muro','Ciottolo','Macigno'][id]
-      mesh.frustumCulled=false
       mesh.layers.set(3)
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.setColorAt(0,new T.Color())
@@ -65,7 +64,7 @@ export class Falesia{
         z.name='Crag depth'
         z.layers.set(9);z.renderOrder=-4
         z.instanceMatrix=mesh.instanceMatrix;z.instanceColor=mesh.instanceColor
-        z.frustumCulled=false;z.visible=false
+        z.visible=false
         z.count=0
         this.occluders[id]=z
         this.root.add(z)
@@ -121,6 +120,7 @@ export class Falesia{
       const z=this.occluders[id]
       if(z){z.visible=drawn>0;z.count=drawn}
       if(drawn&&dirty)uploadStone(mesh,this.updates[id])
+      if(z)z.boundingSphere=mesh.boundingSphere
     }
   }
 }

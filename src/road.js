@@ -15,6 +15,9 @@ import {creekStart,creekEnd,CHUNK,drift,RAIL,groundPoint,roadPoint,bank,heading,
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
+const timberProfile=[[-.07,.384],[-.07,.519],[-.057,.533],[.059,.533],[.066,.381]]
+const timber=[.397,.249,.122]
+const railTone=i=>i===6?[.178,.177,.167]:i===11?[.436,.438,.433]:zinc
 const shoulder=[.291,.253,.207]
 export class Batch {
   pos=[]; idx=[]; uv=[]; tone=[]
@@ -95,7 +98,7 @@ function guardrail(b,d,s){
   const p=beamProfile
   for(let i=1;i<p.length;i++){
     const [l,h]=p[i-1],[k,z]=p[i]
-    ribbon(b,d,x+s*l,h,x+s*k,z,i===6?[.178,.177,.167]:i===11?[.436,.438,.433]:zinc,.89)
+    ribbon(b,d,x+s*l,h,x+s*k,z,railTone(i),.89)
   }
   span(b,start,1,3)
   span(b,start,4,7)
@@ -134,12 +137,11 @@ function parapet(b,d,s){
 }
 function handrail(b,d,s){
   const start=b.pos.length/3
-  const wood=[.397,.249,.122],x=s*4.675
-  // A low larch parapet, with split planks and overlapping iron shoes.
-  ribbon(b,d,x-s*.07,.384,x-s*.07,.519,wood,-1)
-  ribbon(b,d,x-s*.07,.519,x-s*.057,.533,wood,-1)
-  ribbon(b,d,x-s*.057,.533,x+s*.059,.533,wood,-1)
-  ribbon(b,d,x+s*.059,.533,x+s*.066,.381,wood,-1)
+  const wood=timber,x=s*4.675
+  for(let i=1;i<timberProfile.length;i++){
+    const [l,h]=timberProfile[i-1],[k,z]=timberProfile[i]
+    ribbon(b,d,x+s*l,h,x+s*k,z,wood,-1)
+  }
   span(b,start,0,0)
   span(b,start,1,2)
   if(d%4===0&&railKind(d-2,s)===TIMBER){
@@ -172,8 +174,16 @@ function fixtures(b,g,d){
       if(!kind)continue
       const first=b.pos.length/3
       if(kind===STONE){parapet(b,d,side);continue}
+      const at=b.idx.length
       if(kind===TIMBER)handrail(b,d,side)
       else guardrail(b,d,side)
+      // Keep the original sheets as an index prefix for dents, the depth
+      // override and the distant contour. Ordinary views skip this prefix.
+      const count=6*((kind===TIMBER?timberProfile:beamProfile).length-1)
+      const sheets=b.sheets??=[]
+      for(let i=0;i<count;i++)sheets.push(b.idx[at+i])
+      b.idx.copyWithin(at,at+count)
+      b.idx.length-=count
       b.rails??=[]
       b.endNodes??=[]
       b.endNodes.push(railEnds(b,d,side,kind))
@@ -291,6 +301,7 @@ export function roadData(start){
     const packet=stream.packet()
     if(packet)data.push({name:'stream',packet:joinCreek(packet,start,end)})
   }
+  if(b.sheets)b.idx=b.sheets.concat(b.idx)
   for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){
     const packet=name==='sign'?finishKit(batch):name==='hard'?finishWorks(batch):batch.packet()
     if(name==='road')crownNormals(packet)
@@ -336,6 +347,63 @@ function reducedGrid(packet,columns,panels,step,across,join=false){
   return {indices,full}
 }
 
+// One reusable cross section per material. Each instance stores both
+// banked endpoints and both lateral axes so adjoining spans meet on bends.
+const beamProfiles=new Map()
+function beamGeometry(wood){
+  if(beamProfiles.has(wood))return beamProfiles.get(wood)
+  const profile=wood?timberProfile:beamProfile
+  const pos=[],tones=[],tangent=[],indices=[]
+  for(let j=1;j<profile.length;j++){
+    const [x,y]=profile[j-1],[u,v]=profile[j],i=pos.length/3
+    pos.push(x,y,0,u,v,0,u,v,1,x,y,1)
+    indices.push(i,i+1,i+3,i+1,i+2,i+3)
+    for(let k=0;k<4;k++){
+      tones.push(...(wood?timber:railTone(j)))
+      tangent.push(u-x,v-y)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('tone',new T.Float32BufferAttribute(tones,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(tangent,2))
+  geo.setIndex(indices)
+  beamProfiles.set(wood,geo)
+  return geo
+}
+
+function addBeams(group,packet,material){
+  const rows=packet.rails,beams=[]
+  const point=new V()
+  let prefix=0
+  for(const wood of [false,true]){
+    let n=0
+    for(let j=1;j<rows.length;j+=4)if((Math.abs(rows[j])===TIMBER)===wood)n++
+    if(!n)continue
+    const mesh=new T.InstancedMesh(beamGeometry(wood),material,n)
+    mesh.name=wood?'Timber rails':'Steel rails'
+    const m=mesh.instanceMatrix.array
+    let i=0
+    for(let j=0;j<rows.length;j+=4){
+      if((Math.abs(rows[j+1])===TIMBER)!==wood)continue
+      const d=rows[j],s=Math.sign(rows[j+1])
+      for(let end=0;end<2;end++){
+        const at=d+end*2,a=heading(at),k=i+end*4
+        roadPoint(at,s*(wood?4.675:RAIL),0,point).toArray(m,k)
+        m[k+3]=(wood?-1:1)*(2048+at)
+        m[k+8]=s*Math.cos(a);m[k+9]=s*bank(at);m[k+10]=s*Math.sin(a)
+      }
+      i+=16
+    }
+    mesh.boundingSphere=new T.Sphere(new V().fromArray(packet.center),packet.radius+.01)
+    prefix+=n*mesh.geometry.index.count
+    beams.push(mesh)
+    group.add(mesh)
+  }
+  group.userData.beams=beams
+  group.userData.sheetCount=prefix
+}
+
 export function corridor(start,materials,data=roadData(start)){
   const g=new T.Group()
   g.userData.start=start
@@ -348,6 +416,7 @@ export function corridor(start,materials,data=roadData(start)){
     if(name==='hard'){
       geometry.setAttribute('enamel',new T.BufferAttribute(new Uint8Array(4*geometry.attributes.position.count),4,true))
       if(packet.rails){
+        if(materials.beam)addBeams(g,packet,materials.beam)
         g.userData.rails=packet.rails
         g.userData.endNodes=packet.endNodes
       }

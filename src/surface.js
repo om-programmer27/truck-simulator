@@ -20,6 +20,15 @@ attribute vec3 tone;
   varying vec4 vScuff;
 #endif
 void main(){
+  #ifdef BEAM
+    vScuff=vec4(0.);
+    vec3 a=instanceMatrix[0].xyz+position.x*instanceMatrix[2].xyz;
+    vec3 b=instanceMatrix[1].xyz+position.x*instanceMatrix[3].xyz;
+    vec3 lateral=mix(instanceMatrix[2].xyz,instanceMatrix[3].xyz,position.z);
+    P=mix(a,b,position.z)+vec3(0.,position.y,0.);
+    N=normalize(cross(lateral*uv.x+vec3(0.,uv.y,0.),b-a));
+    coord=vec2(mix(instanceMatrix[0].w,instanceMatrix[1].w,position.z),position.y);
+  #else
   #ifdef RAIL
     vScuff=enamel;
   #endif
@@ -34,6 +43,7 @@ void main(){
     N=basis*(N/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2])));
   #endif
   coord=uv;
+  #endif
   region=biomeWeights(uv.y);
   paint=tone;
   // Subtract the eye before projection. Combining the projection and view
@@ -603,5 +613,7 @@ export function surfaceMaterials(u){
   const bankDepth=mat('void main(){if(P.y<.3)discard;gl_FragColor=vec4(0.);}')
   bankDepth.name='Near bank depth'
   bankDepth.colorWrite=false
-  return {stream:mat(streamFrag),road:mat(glint+roadFrag),hill:mat(groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
+  const beam=mat(hardFrag)
+  beam.defines.BEAM=1
+  return {beam,stream:mat(streamFrag),road:mat(glint+roadFrag),hill:mat(groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
 }

@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // An irregular moss cushion, flared roots and a few folded rosettes.
 // Every socket is taken from the road worker's existing tree placements.
 // At run time the feet follow the actual soil lattice beneath each vertex.
@@ -138,7 +139,6 @@ export class RootBeds{
       vertexShader:rootVertex,fragmentShader:common+soilGLSL+rootFragment})
     const mesh=new T.InstancedMesh(buttress(),mat,slots)
     mesh.layers.set(7)
-    mesh.frustumCulled=false
     mesh.name='Radici • moss and root flares'
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.renderOrder=1
@@ -180,6 +180,7 @@ export class RootBeds{
     }
     if(mesh.count){
       mesh.visible=true
+      updateBounds(mesh)
       attr.clearUpdateRanges()
       attr.addUpdateRange(0,mesh.count*16)
       attr.needsUpdate=true

@@ -60,7 +60,7 @@ test('Palm tiles instance the original sites and select lower detail for reflect
   }
 })
 
-test('High-DPI presentation and scene buffers cap at 1.5x without limiting photo export',t=>{
+test('High-DPI presentation and scene buffers cap at 1.25x without limiting photo export',t=>{
   const previous=globalThis.window
   globalThis.window={devicePixelRatio:3}
   t.after(()=>{if(previous===undefined)delete globalThis.window
@@ -72,9 +72,9 @@ test('High-DPI presentation and scene buffers cap at 1.5x without limiting photo
     cockpit:{wings:[{target:{setSize:record('wing')}}]},optics:{resize(){}},
     adaptive:false,scale:1.17,view:profiles.at(-1),mirrorScale:.4}
   Renderer.prototype.resize.call(host)
-  assert.deepEqual(sizes.out,[1200,720])
+  assert.deepEqual(sizes.out,[1000,600])
   assert.deepEqual(sizes.main,sizes.out)
-  assert.equal(sizes.ratio,1.5)
+  assert.equal(sizes.ratio,1.25)
   assert.deepEqual(sizes.wing,[256,512])
   Renderer.prototype.resize.call(host,800*480*4)
   assert.deepEqual(sizes.out,[1600,960])

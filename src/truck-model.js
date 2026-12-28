@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {asset} from './asset.js'
 import {TRUCK} from './truck-spec.js'
 import {makeTruckWipers,truckWiperLayout} from './truck-wipers.js'
@@ -78,14 +80,29 @@ function batchPart(part){
 // Load the supplied scene once. Keep its moving assemblies and share
 // immutable buffers across the three selectable powertrains.
 export async function loadTruckGLTF(url='./Truck.glb'){
-  const {scene}=await new GLTFLoader().loadAsync(asset(url))
+  const cdn='https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
+  const manager=new T.LoadingManager()
+  if(globalThis.__stradaFiles)manager.setURLModifier(path=>asset(path.replace(cdn,'./draco/')))
+  const draco=new DRACOLoader(manager).setDecoderPath(cdn)
+  const loader=new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder)
+  let scene
+  try{
+    const gltf=await loader.loadAsync(asset(url))
+    scene=gltf.scene
+  }finally{draco.dispose()}
   const {scale,originZ,front,rear,trailerAxles,radius,offset,rearOffset}=TRUCK
   const world=new T.Matrix4().makeScale(-scale,scale,-scale).setPosition(0,.002,originZ)
   const trailer=new T.Group()
   trailer.name='Semitrailer body'
   const wheels=Array(8).fill(null)
   scene.updateMatrixWorld(true)
+  const transform=new T.Matrix4()
+  let budget=performance.now()
   for(const part of [...scene.children]){
+    if(performance.now()-budget>6){
+      await new Promise(resolve=>setTimeout(resolve,0))
+      budget=performance.now()
+    }
     const name=part.userData.name||part.name
     if(/^(Shadow|Source)/.test(name)){
       part.removeFromParent() // studio floor and miniature source copy
@@ -102,7 +119,7 @@ export async function loadTruckGLTF(url='./Truck.glb'){
       if(finish==null)throw Error('Unmapped truck material: '+material)
       if(material==='Projector'&&!name.startsWith('Front'))finish=5 // mirror faces
       if(material==='Ruby lens'&&name.startsWith('Tailboard'))finish=8
-      g.applyMatrix4(new T.Matrix4().multiplyMatrices(world,mesh.matrixWorld))
+      g.applyMatrix4(transform.multiplyMatrices(world,mesh.matrixWorld))
       const p=g.attributes.position,values=new Uint8Array(p.count*2)
       for(let i=0;i<p.count;i++){
         // Only the actual brake lamps in the tailboard respond to braking.

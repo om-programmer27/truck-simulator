@@ -1,3 +1,4 @@
+import {updateBounds} from './instance-bounds.js'
 // The heavy, displaced foreground stone meshes never appear in a shadow
 // or a mirror. Their main-view survey follows the car independently of
 // the coarser streaming survey which runs every 5.5 m.
@@ -146,6 +147,7 @@ export function streamRange(){
   return {matrices:{start:0,count:0},colors:{start:0,count:0}}
 }
 export function uploadStone(mesh,range){
+  updateBounds(mesh)
   range.matrices.count=16*mesh.count
   range.colors.count=3*mesh.count
   mesh.instanceMatrix.updateRanges[0]=range.matrices

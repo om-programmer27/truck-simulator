@@ -2,7 +2,7 @@ import {TruckRadio,stations} from './radio.js'
 import {asset} from './asset.js'
 import {engineBank,motorWorklet,MotorSynth} from './engine.js'
 import {AcousticCues} from './sonic-cues.js'
-import {readSurface,SonicState} from './sonic-state.js'
+import {readSurface,SonicState,contactMask} from './sonic-state.js'
 import {impactRate} from './incident.js'
 
 export const tracks=['Afterglow','Highline']
@@ -167,9 +167,18 @@ export class AudioDirector{
     this.bird=5
     this.sonic=new SonicState()
   }
+  preload(){
+    this.contact??=contactMask().catch(()=>null)
+    this.clips??=['stop','start'].map(async action=>{
+      try{
+        const response=await fetch(asset('./sound/diesel-'+action+'.wav'))
+        if(response.ok)return await response.arrayBuffer()
+      }catch{} // Optional. The procedural engine still runs without ignition clips.
+    })
+  }
   async surfaceMaps(maps,renderer,lift){
     if(lift)this.sonic.sites.setLift(lift)
-    this.sonic.water=await readSurface(maps,renderer)
+    this.sonic.water=await readSurface(maps,this.contact)
   }
   start(){
     if(this.ac){
@@ -182,10 +191,11 @@ export class AudioDirector{
     let ac
     try{ac=new Context({latencyHint:'interactive'})}catch{return}
     this.initGraph(ac)
-    this.ignitionClips=['stop','start'].map(async action=>{
+    this.preload()
+    this.ignitionClips=this.clips.map(async clip=>{
       try{
-        const response=await fetch(asset('./sound/diesel-'+action+'.wav'))
-        if(response.ok)return await ac.decodeAudioData(await response.arrayBuffer())
+        const bytes=await clip
+        if(bytes)return await ac.decodeAudioData(bytes)
       }catch{} // Keep normal idle available if a clip cannot be loaded.
     })
     this.decks=[0,1].map(()=>{

@@ -14,7 +14,7 @@ if(!modulePath||!stylesPath)throw Error('Missing production files. Run the Vite 
 const css=await readFile('dist/'+stylesPath,'utf8')
 // The first plate is visible even as the browser parses the offline archive.
 const poster='data:image/png;base64,'+(await readFile('dist/loading/truck-1.png')).toString('base64')
-const initial=html.replace(/src="\.?\/loading\/truck-1\.png"/,'src="'+poster+'"').replace(/<script[^<>]*src="\.\/assets\/[^"]+?\.js"><\/script>/,'')
+const initial=html.replace(/  <link rel="(?:preconnect|preload)" .+>\n/g,'').replace(/src="\.?\/loading\/truck-1\.png"/,'src="'+poster+'"').replace(/<script[^<>]*src="\.\/assets\/[^"]+?\.js"><\/script>/,'')
   .replace(/<link[^<>]*href="\.\/assets\/[^"]+?\.css">/,()=>'<style>'+css+'</style>')
   .replace('</body>','').replace('</html>','').trimEnd()
 const kinds={'.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.js':'text/javascript'}
@@ -25,14 +25,14 @@ for(const dir of ['loading','models','surface','sound']){
     if(dir!=='loading'||name!=='truck-1.png')order.push(dir+'/'+name)
   }
 }
-order.push('Truck.glb',modulePath)
+order.push('draco/draco_wasm_wrapper.js','draco/draco_decoder.wasm','Truck.glb',modulePath)
 const temporary=folder+'/Strada.partial'
 const handle=await open(temporary,'w')
 try{
   await handle.writeFile(initial+'\n'+noticeComment()+'\n')
   for(const name of order){
     const type=kinds[extname(name)]||'application/octet-stream'
-    let contents=await readFile('dist/'+name)
+    let contents=await readFile((name.startsWith('draco/')?'node_modules/three/examples/jsm/libs/draco/gltf/':'dist/')+name.replace(/^draco\//,''))
     const zip=/\.(bin|car|js|glb)$/.test(name)
     if(zip)contents=gzipSync(contents,{level:7})
     const encoded=contents.toString('base64')

@@ -1,5 +1,5 @@
 import {selectorMoving,selectorPose} from './shifter.js'
-import {defaultQuality,nextQuality,profiles,pixelBudget} from './fidelity.js'
+import {defaultQuality,nextQuality,profiles,pixelBudget,pixelRatio} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
@@ -94,6 +94,7 @@ export class Strada {
   async prepare(){
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,'Opening the route')
+    this.audio.preload()
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
     await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
@@ -128,6 +129,8 @@ export class Strada {
       setTimeout(()=>loader.hidden=true,470)
     }
     this.ready=true
+    if(staging)await game.extendSpawn(()=>this.invalidate())
+    else requestAnimationFrame(()=>game.extendSpawn(()=>this.invalidate()).catch(fatal))
     this.duo.ready()
     if(!staging&&!this.menu.page)this.menu.show('contracts')
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
@@ -249,7 +252,7 @@ export class Strada {
     const rate=frameRates[this.prefs.frameLimit]||60
     if(!this.plan||q!==this.plan.profile||rate!==this.plan.rate){
       g.images?.select(q)
-      this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,Math.min(1.5,devicePixelRatio),rate)
+      this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,pixelRatio(profiles[q],g.handheld,devicePixelRatio),rate)
       Object.assign(this.plan,{profile:q,rate})
       this.autoScale=this.plan.initial
       this.cooldown=0

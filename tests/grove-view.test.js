@@ -66,6 +66,40 @@ test('Structural and twig streams overlap for the full dissolve and far trees ke
   shelf.host.instanceMatrix.array[7]=0
   assert.equal(shelf.take().count,2)
 })
+test('Instanced guardrail sheets meet their damage meshes on every banked endpoint',()=>{
+  const material=new MeshBasicMaterial()
+  const kinds=new Set()
+  for(const d of [0,160,2240,3600,4200,8480]){
+    const rows=roadData(d)
+    const group=corridor(d,{hard:material,beam:material},rows)
+    const {beams,rails,sheetCount,works}=group.userData
+    if(!beams)continue
+    let count=0
+    for(const beam of beams){
+      kinds.add(beam.name)
+      assert(beam.frustumCulled&&beam.isInstancedMesh)
+      const m=beam.instanceMatrix.array,p=beam.geometry.attributes.position
+      count+=beam.count*beam.geometry.index.count
+      let offset=0
+      for(let j=0;j<rails.length;j+=4){
+        if((Math.abs(rails[j+1])===2)!==(beam.name==='Timber rails'))continue
+        for(let k=0;k<p.count;k++){
+          const i=offset+4*p.getZ(k)
+          const world=new Vector3().fromArray(m,i).addScaledVector(new Vector3().fromArray(m,i+8),p.getX(k))
+          world.y+=p.getY(k)
+          assert(beam.boundingSphere.containsPoint(world))
+          const expected=new Vector3().fromBufferAttribute(works.attributes.position,rails[j+2]+k)
+          assert(world.distanceTo(expected)<.001)
+        }
+        offset+=16
+      }
+      assert.equal(offset,m.length)
+    }
+    assert.equal(count,sheetCount)
+  }
+  assert.equal(kinds.size,2)
+})
+
 test('At distance the rail silhouette reuses only valid vertices from the complete surface',()=>{
   const m=new MeshBasicMaterial()
   let sections=0
