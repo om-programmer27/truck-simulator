@@ -84,6 +84,12 @@ Open the local address printed by Vite. To create the production build in the di
 npm run build
 ~~~
 
+### Cloudflare Pages from GitHub
+
+Connect the repository's `main` branch with the repository root as the build directory. Use `npm run build` and publish `dist`. The build includes the Draco decoder from Three.js alongside the game.
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages build environment for production and any previews that need global data. Git excludes `.env.local`. Redeploy after changing these variables. After signing in at `/#/admin` or `/?admin=1`, check that both events and comments show **Supabase**.
+
 ### Game portal and public Driver Log
 
 Select **Play Truck Simulator** to start and **Expand** or **F11** to enlarge the stage. **Back to page** pauses the game and unlocks scrolling. The standalone game at `game.html` also powers the offline build.

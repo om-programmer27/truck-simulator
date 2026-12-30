@@ -4,6 +4,7 @@ temp/
 *.blend1
 __pycache__/
 dist/
+/Truck-backup.glb
 *.log
 *.zip
 

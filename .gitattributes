@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.blend binary
 *.bin binary
+*.glb binary
 *.car binary
 *.mp3 binary
 *.png binary

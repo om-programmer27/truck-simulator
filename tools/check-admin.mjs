@@ -22,7 +22,6 @@ try{
   await page.route('https://**/*',route=>{
     const req=route.request()
     const {hostname,pathname}=new URL(req.url())
-    if(hostname==='www.gstatic.com'&&pathname.startsWith('/draco/'))return route.fulfill({status:204})
     assert.equal(hostname,'test.invalid')
     if(!online)return route.fulfill({status:400,json:{message:'Offline'}})
     if(pathname.endsWith('/comments')){

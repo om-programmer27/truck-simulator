@@ -3,6 +3,9 @@ import {pbkdf2Sync,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {noticeFiles} from './tools/license-notices.mjs'
 
+const dracoFiles=['draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js']
+const decoder=name=>readFileSync('node_modules/three/examples/jsm/libs/draco/gltf/'+name)
+
 // tools/portable.mjs embeds a single entry (including Three and both
 // inline workers) as a blob URL. Keep a size warning for that whole file.
 export default defineConfig({
@@ -13,6 +16,21 @@ export default defineConfig({
     rollupOptions:{input:{index:'index.html',game:'game.html'}}
   },
   plugins:[{
+    name:'local-draco',
+    configureServer(server){
+      server.middlewares.use('/draco',(req,res,next)=>{
+        const name=req.url.slice(1)
+        if(!dracoFiles.includes(name))return next()
+        res.setHeader('Content-Type',name.endsWith('.wasm')?'application/wasm':'text/javascript')
+        res.end(decoder(name))
+      })
+    },
+    generateBundle(){
+      for(const name of dracoFiles){
+        this.emitFile({type:'asset',fileName:'draco/'+name,source:decoder(name)})
+      }
+    }
+  },{
     // Only publish a salted verifier. This still gates the UI on the client.
     name:'admin-verifier',
     config(_, {mode}){

@@ -43,11 +43,11 @@ for(const file of [...noticeFiles,'PORTAL-LICENSES.txt','preview.png','donate.pn
   await copyFile(path.join(input,file),path.join(dist,file))
   keep.add(file)
 }
-for(const dir of ['assets','models','sound','surface','loading']){
+for(const dir of ['assets','models','sound','surface','loading','draco']){
   await mkdir(path.join(dist,dir),{recursive:true})
   const names=await readdir(path.join(input,dir))
   for(const name of names){
-    assert(/^[a-zA-Z0-9_-]+\.(bin|car|webp|png|mp3|wav|js|css|woff2)$/.test(name),name)
+    assert(/^[a-zA-Z0-9_-]+\.(bin|car|webp|png|mp3|wav|js|css|woff2|wasm)$/.test(name),name)
     const file=path.join(dir,name)
     assert((await stat(path.join(input,file))).size<24*1024*1024)
     if(packs.files[dir+'/'+name])continue

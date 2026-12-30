@@ -7,4 +7,5 @@ See LICENSE for the full project license.
 
 Bundled libraries
 - Three.js, copyright 2010–2025 three.js authors. See THREE-LICENSE.txt.
+- Draco, The Draco Authors. See DRACO-LICENSE.txt (Apache License 2.0).
 - QR Code Generator, copyright (c) 2009 Kazuhiko Arase. See QR-LICENSE.txt.

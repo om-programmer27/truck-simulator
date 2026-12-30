@@ -15,7 +15,7 @@ FOLDERS = {
     'public': ('.bin', '.car', '.png', '.mp3', '.webp'),
 }
 SINGLE = ('README.md', 'FILMS.md', 'LICENSE', '.gitattributes', 'media/Strada.png',
-          'THREE-LICENSE.txt', 'QR-LICENSE.txt', 'package.json',
+          'THREE-LICENSE.txt', 'QR-LICENSE.txt', 'DRACO-LICENSE.txt', 'package.json',
           'package-lock.json', 'index.html', 'inspection.html', '.gitignore')
 
 

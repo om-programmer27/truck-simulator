@@ -80,10 +80,8 @@ function batchPart(part){
 // Load the supplied scene once. Keep its moving assemblies and share
 // immutable buffers across the three selectable powertrains.
 export async function loadTruckGLTF(url='./Truck.glb'){
-  const cdn='https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
-  const manager=new T.LoadingManager()
-  if(globalThis.__stradaFiles)manager.setURLModifier(path=>asset(path.replace(cdn,'./draco/')))
-  const draco=new DRACOLoader(manager).setDecoderPath(cdn)
+  const manager=new T.LoadingManager().setURLModifier(asset)
+  const draco=new DRACOLoader(manager).setDecoderPath('./draco/')
   const loader=new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder)
   let scene
   try{
