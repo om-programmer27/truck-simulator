@@ -24,9 +24,13 @@
      only shrink the scroller, never cover it. */
   #drivingControls{
     position:absolute;inset:auto var(--safeR) var(--safeB) var(--safeL);
+    pointer-events:none;z-index:3;
     display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,1.2vw,16px)
   }
-  #hud #touch{display:contents;color:#fffcf2}
+  #hud #touch{display:contents;color:#fffcf2;pointer-events:none}
+  #touch .touchDrive,#touch .touchSteer,#touch button{
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
+  }
   #touch>div{display:flex;align-items:flex-end;gap:clamp(5px,.9vw,13px);line-height:1;flex:none}
   #touch .touchSteer{order:-1;margin-right:auto}
   #touch .touchDrive{order:2;margin-left:auto}
@@ -49,9 +53,8 @@
   #touch button{
     width:var(--u);height:var(--u);display:grid;place-items:center;position:relative;
     background:linear-gradient(168deg,#293137ba,#0a0f14cf);box-shadow:inset 0 0 0 1px #eff4f45c,0 3px 14px #06141b46;
-    border-radius:.8rem;touch-action:none;opacity:var(--opacity);
+    border-radius:.8rem;pointer-events:auto;opacity:var(--opacity);
     transition:background .12s,box-shadow .12s,opacity .12s,scale .1s;isolation:isolate;
-    -webkit-touch-callout:none;
   }
   #touch button.pressed,#touch button:active{
     color:#fff;opacity:1;background:#151d22e8;box-shadow:inset 0 0 0 1.6px #ffcf69,0 2px 8px #11181436;scale:.976
@@ -107,7 +110,6 @@
   #hud .instruments #gear{font-size:max(12px,.107em)}
   #hud .assists{font-size:max(.053em,10px)}
   #hud #signal{font-size:max(13px,.8em);max-width:85vw;white-space:normal;line-height:1.22}
-  #hud .touchDrive, #hud .touchSteer{touch-action:none}
 }
 @media (max-width:645px){
   #hud[data-size]{--type:14px;--u:clamp(42px,min(8vw,15vh),50px)}

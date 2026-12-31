@@ -2,8 +2,10 @@ import {supabase} from './supabase.js'
 
 const localKey='truck-simulator:driver-log'
 const lastKey=localKey+':last'
+const cacheKey=localKey+':global'
+const draftKey=id=>localKey+':reply:'+id
 const limit=40
-export const columns='id,driver_name,note,created_at'
+export const columns='id,driver_name,note,created_at,admin_reply,replied_at'
 const valid=row=>row&&typeof row.note==='string'&&row.note.length<=500&&
   typeof row.driver_name==='string'&&Number.isFinite(Date.parse(row.created_at))
 
@@ -14,9 +16,56 @@ function write(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
 }
 
-export function localComments(){
-  const stored=read(localKey)
+function storedRows(key){
+  const stored=read(key)
   return Array.isArray(stored)?stored.filter(valid):[]
+}
+
+export function cacheComments(rows){
+  write(cacheKey,rows)
+}
+
+export function replyDraft(row){
+  return row.local?null:read(draftKey(row.id))
+}
+
+export function localComments(){
+  // Keep the Supabase snapshot separate from notes created on this device.
+  const local=storedRows(localKey).map(row=>({...row,local:true}))
+  const cached=storedRows(cacheKey).map(row=>({...row,...replyDraft(row)}))
+  return local.concat(cached).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
+}
+
+export async function sendReply(row,text){
+  const reply={admin_reply:text,replied_at:new Date().toISOString()}
+  if(row.local){
+    const rows=storedRows(localKey)
+    // Older local notes have no id.
+    const target=rows.find(item=>row.id!=null?item.id===row.id:item.created_at===row.created_at)
+    if(!target)throw Error('Comment unavailable')
+    Object.assign(target,reply)
+    if(!write(localKey,rows))throw Error('Storage unavailable')
+    return 'Saved on this device.'
+  }
+  if(row.id==null)throw Error('Missing comment id')
+  if(supabase&&navigator.onLine!==false){
+    const {data,error,status}=await supabase.rpc('reply_to_comment',{target_id:row.id,reply_text:text})
+      .abortSignal(AbortSignal.timeout(8000))
+    if(!error&&data!==false){
+      try{localStorage.removeItem(draftKey(row.id))}catch{}
+      const rows=storedRows(cacheKey)
+      const target=rows.find(item=>item.id===row.id)
+      if(target){
+        Object.assign(target,reply)
+        cacheComments(rows)
+      }
+      return 'Reply published.'
+    }
+    // Supabase reports network errors with status 0. Never mask a server rejection.
+    if(status!==0)throw error||Error('Reply rejected')
+  }
+  if(!write(draftKey(row.id),reply))throw Error('Storage unavailable')
+  return 'Saved on this device. Send again when online to publish.'
 }
 
 export function relativeTime(stamp,now=Date.now()){
@@ -31,6 +80,13 @@ function element(tag,label){
   const node=document.createElement(tag)
   node.textContent=label
   return node
+}
+
+export function timeLabel(stamp){
+  const date=element('time',relativeTime(stamp))
+  date.dateTime=stamp
+  date.title=new Date(stamp).toLocaleString()
+  return date
 }
 
 export function driverLog(signal){
@@ -48,10 +104,15 @@ export function driverLog(signal){
     rows=data.filter(valid).slice(0,limit)
     const items=rows.map(row=>{
       const item=document.createElement('li')
-      const date=element('time',relativeTime(row.created_at))
-      date.dateTime=row.created_at
-      date.title=new Date(row.created_at).toLocaleString()
-      item.append(element('strong',row.driver_name),date,element('p',row.note))
+      item.append(element('strong',row.driver_name),timeLabel(row.created_at),element('p',row.note))
+      if(row.admin_reply?.trim()){
+        const reply=document.createElement('div')
+        reply.className='developer-reply'
+        reply.append(element('strong','Developer · Om'))
+        if(Number.isFinite(Date.parse(row.replied_at)))reply.append(timeLabel(row.replied_at))
+        reply.append(element('p',row.admin_reply))
+        item.append(reply)
+      }
       return item
     })
     feed.replaceChildren(...(items.length?items:[element('li','No notes yet. Leave the first entry.')]))
@@ -63,7 +124,7 @@ export function driverLog(signal){
     status.textContent=message+' Notes stay on this device.'
     loadLocal()
     addEventListener('storage',event=>{
-      if(event.key===localKey||event.key===null)loadLocal()
+      if(event.key===null||event.key.startsWith(localKey))loadLocal()
     },{signal})
   }
 
@@ -144,10 +205,11 @@ export function driverLog(signal){
         show([data,...rows.filter(item=>item.id!==data.id)])
         feedback.textContent='Comment posted.'
       }else{
-        const local={...draft,created_at:new Date(now).toISOString()}
-        const saved=read(localKey)
-        show([local,...(Array.isArray(saved)?saved:rows)])
-        feedback.textContent=write(localKey,rows)?'Saved on this device.':'Saved for this session only.'
+        const local={...draft,id:'local-'+now,created_at:new Date(now).toISOString()}
+        const saved=write(localKey,[local,...storedRows(localKey)].slice(0,limit))
+        if(saved)loadLocal()
+        else show([local,...rows])
+        feedback.textContent=saved?'Saved on this device.':'Saved for this session only.'
       }
       last={body:normalized,at:Date.now()}
       write(lastKey,last)

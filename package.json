@@ -1,6 +1,6 @@
 {
   "name": "truck-simulator",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "3D WebGL commercial semi-truck simulator",
   "license": "MIT",
   "private": true,

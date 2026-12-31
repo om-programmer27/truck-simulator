@@ -16,17 +16,33 @@ try{
   const page=await browser.newPage()
   page.setDefaultTimeout(25000)
   const events=[],errors=[]
+  const entries=Array.from({length:1005},(_,i)=>({
+    id:1005-i,driver_name:'Driver',created_at:new Date().toISOString(),note:'<b>Safe</b>',
+    admin_reply:i===1?'Earlier response':null,replied_at:null
+  }))
+  const replies=[]
   let online=false,requests=0
   page.on('pageerror',error=>errors.push(error.message))
   await page.routeWebSocket('wss://test.invalid/**',ws=>ws.close())
   await page.route('https://**/*',route=>{
     const req=route.request()
-    const {hostname,pathname}=new URL(req.url())
+    const {hostname,pathname,searchParams}=new URL(req.url())
     assert.equal(hostname,'test.invalid')
     if(!online)return route.fulfill({status:400,json:{message:'Offline'}})
     if(pathname.endsWith('/comments')){
-      return route.fulfill({headers:{'Content-Range':'0-0/1005','Access-Control-Expose-Headers':'Content-Range'},
-        json:[{driver_name:'Driver',created_at:new Date().toISOString(),note:'<b>Safe</b>'}]})
+      assert.equal(searchParams.get('select'),'id,driver_name,note,created_at,admin_reply,replied_at')
+      const start=Number(searchParams.get('offset')),end=Math.min(entries.length,start+Number(searchParams.get('limit')))
+      return route.fulfill({headers:{'Content-Range':start+'-'+(end-1)+'/1005','Access-Control-Expose-Headers':'Content-Range'},
+        json:entries.slice(start,end)})
+    }
+    if(pathname.endsWith('/rpc/reply_to_comment')){
+      const body=req.postDataJSON()
+      replies.push(body)
+      if(body.reply_text==='Denied')return route.fulfill({status:403,json:{message:'Rejected'}})
+      const row=entries.find(item=>item.id===body.target_id)
+      row.admin_reply=body.reply_text
+      row.replied_at=new Date().toISOString()
+      return route.fulfill({status:204})
     }
     if(pathname.endsWith('/analytics_events')){
       events.push(req.postDataJSON())
@@ -96,10 +112,14 @@ try{
   assert.equal(await value('#tips'),'1')
   assert.equal(await value('#confirmed'),'0')
   assert.equal(await value('.notes li p'),'Local comment')
+  await page.fill('.notes textarea','Offline reply')
+  await page.click('.notes button')
+  await page.getByText('Edit Reply',{exact:true}).waitFor()
   await page.click('#confirm')
   await page.reload()
   await visible('#refresh:enabled')
   assert.equal(await value('#confirmed'),'1')
+  assert.equal(await page.inputValue('.notes textarea'),'Offline reply')
   await page.click('#undo')
   assert.equal(await value('#confirmed'),'0')
   console.log('Public isolation, hash gate, session login, local comments, events and UPI counter passed')
@@ -117,15 +137,41 @@ try{
   assert.equal(await value('#average'),'0h 15m 30s')
   assert.equal(await value('#player-time'),'1h 2m 0s')
   assert.equal(await value('#comments'),(1005).toLocaleString())
-  assert.equal(await value('.notes li p'),'<b>Safe</b>')
+  assert.equal(await page.locator('.notes li').count(),1005)
+  assert.equal(await value('.notes li:first-child p'),'<b>Safe</b>')
   assert.equal(await page.locator('.notes b').count(),0)
+  const first=page.locator('.notes li').first(),second=page.locator('.notes li').nth(1)
+  assert.equal(await first.locator('label').innerText(),'Reply')
+  assert.equal(await second.locator('textarea').inputValue(),'Earlier response')
+  await first.locator('textarea').fill('  Welcome  ')
+  await first.locator('button').click()
+  await first.getByText('Reply published.').waitFor()
+  assert.equal(await first.locator('label').innerText(),'Edit Reply')
+  await second.locator('textarea').fill('Denied')
+  await second.locator('button').click()
+  await second.getByText(/Could not save/).waitFor()
+  await page.context().setOffline(true)
+  await second.locator('textarea').fill('Updated')
+  await second.locator('button').click()
+  await second.getByText(/Send again/).waitFor()
+  await page.click('#refresh')
+  await visible('#refresh:enabled')
+  await page.context().setOffline(false)
+  await page.click('#refresh')
+  await visible('#refresh:enabled')
+  assert.equal(await second.locator('textarea').inputValue(),'Updated')
+  await second.locator('button').click()
+  await second.getByText('Reply published.').waitFor()
+  assert.deepEqual(replies,[{target_id:1005,reply_text:'Welcome'},{target_id:1004,reply_text:'Denied'},{target_id:1004,reply_text:'Updated'}])
+  console.log('Full pagination, reply, rejection, offline persistence and resending passed')
   for(const width of [1280,768,390,320]){
     await page.setViewportSize({width,height:850})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
-    if(process.env.CAPTURE)await page.screenshot({path:'temp/admin-'+width+'.png',fullPage:true})
+    if(process.env.CAPTURE)await page.screenshot({path:'temp/admin-'+width+'.png'})
   }
   await page.click('.back')
   await publicOnly()
+  await page.locator('#feed .developer-reply').getByText('Updated').waitFor()
   await page.goto(url+'?admin=1')
   await visible('#refresh:enabled')
   await page.click('#logout')

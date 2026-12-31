@@ -306,6 +306,35 @@ test('P and the truck bar toggle Autopilot, driving keys return control immediat
   assert.equal(button.lastElementChild.textContent,'OFF')
 })
 
+test('Touch steering and pedals cancel Autopilot on press even without pointer capture',()=>{
+  const a=app(),s=a.state
+  const down=(hold,pointerId=1)=>{
+    const target=document.querySelector('[data-hold="'+hold+'"]')
+    target.setPointerCapture=()=>{throw Error('Capture unavailable')}
+    listeners.get('pointerdown')({target,pointerId,clientX:0,clientY:0,preventDefault:empty})
+  }
+  for(const hold of ['steer','left','right','throttle','brake','hand']){
+    key('KeyP')
+    assert(s.autopilot)
+    down(hold)
+    assert.equal(s.autopilot,false,hold)
+    listeners.get('pointerup')({pointerId:1})
+  }
+  key('KeyP')
+  down('back')
+  assert(s.autopilot)
+  listeners.get('pointerup')({pointerId:1})
+  down('right')
+  down('throttle',2)
+  assert.equal(a.input.read().turn,1)
+  assert.equal(a.input.read().throttle,1)
+  listeners.get('pointercancel')({pointerId:2})
+  assert.equal(a.input.read().throttle,0)
+  assert.equal(a.input.read().turn,1)
+  listeners.get('lostpointercapture')({pointerId:1})
+  assert.equal(a.input.read().turn,0)
+})
+
 function uniqueIds(){
   const nodes=[...document.querySelectorAll('[id]')],ids=nodes.map(el=>el.id)
   assert.equal(ids.length,new Set(ids).size)

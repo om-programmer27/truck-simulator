@@ -20,6 +20,7 @@ async function check(global){
       const req=route.request()
       assert.equal(new URL(req.url()).hostname,'test.invalid')
       if(req.url().includes('/analytics_events'))return route.fulfill({status:201})
+      assert.equal(new URL(req.url()).searchParams.get('select'),'id,driver_name,note,created_at,admin_reply,replied_at')
       const insert=req.method()==='POST'
       if(insert)rows.unshift({...req.postDataJSON(),id:2,created_at:new Date().toISOString()})
       return route.fulfill({json:insert?rows[0]:rows,headers:{'Access-Control-Allow-Origin':'*'}})
@@ -30,8 +31,8 @@ async function check(global){
       if(event!=='phx_join')return
       const binding=payload.config.postgres_changes[0]
       ws.send(JSON.stringify([join,ref,topic,'phx_reply',{status:'ok',response:{postgres_changes:[{...binding,id:10}]}}]))
-      announce=()=>ws.send(JSON.stringify([null,null,topic,'postgres_changes',{ids:[10],data:{
-        type:'INSERT',schema:'public',table:'comments',record:rows[0],columns:[],errors:null
+      announce=(type='INSERT')=>ws.send(JSON.stringify([null,null,topic,'postgres_changes',{ids:[10],data:{
+        type,schema:'public',table:'comments',record:rows[0],columns:[],errors:null
       }}]))
     }))
     await page.goto(server.resolvedUrls.local[0]+'#log')
@@ -59,6 +60,16 @@ async function check(global){
       announce()
       await feed.getByText('Remote driver').waitFor()
       assert.equal(await feed.locator('strong').first().textContent(),'Remote driver')
+      rows[0].admin_reply='<b>Thanks!</b>'
+      rows[0].replied_at=new Date(Date.now()-120000).toISOString()
+      announce('UPDATE')
+      const reply=feed.locator('li').first().locator('.developer-reply')
+      await reply.waitFor()
+      assert.equal(await reply.locator('strong').innerText(),'Developer · Om')
+      assert.equal(await reply.locator('time').innerText(),'2m ago')
+      assert.equal(await reply.locator('p').innerText(),rows[0].admin_reply)
+      assert.equal(await feed.locator('b').count(),0)
+      assert.equal(await feed.locator('.developer-reply').count(),1)
     }else{
       await page.reload()
       await feed.getByText('Anonymous driver').waitFor()

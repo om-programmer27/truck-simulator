@@ -54,7 +54,8 @@ export class TouchDeck{
       const button=node.parentElement.querySelector('[data-hold="'+name+'"]')
       return {button,bounds:button.getBoundingClientRect()}
     })
-    node.setPointerCapture(e.pointerId)
+    // Window listeners still handle moves and releases if a WebView denies capture.
+    try{node.setPointerCapture?.(e.pointerId)}catch{}
     const bounds=node.getBoundingClientRect()
     const control={type,node,bounds,lane,level:1,y0:e.clientY}
     this.active.set(e.pointerId,control)

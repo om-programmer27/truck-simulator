@@ -1,7 +1,7 @@
 import './admin.css'
 import {supabase} from './supabase.js'
 import {localTotals,syncEvents} from './analytics.js'
-import {columns,localComments,relativeTime} from './driver-log.js'
+import {columns,cacheComments,localComments,replyDraft,sendReply,timeLabel} from './driver-log.js'
 
 const user=import.meta.env.VITE_ADMIN_USER||'om_admin'
 async function matchesPassword(value){
@@ -104,29 +104,76 @@ async function totals(){
 async function comments(){
   if(supabase&&navigator.onLine!==false){
     try{
-      const {data,count,error}=await supabase.from('comments').select(columns,{count:'exact'})
-        .order('created_at',{ascending:false}).limit(5).abortSignal(AbortSignal.timeout(8000))
-      if(!error)return {rows:data,count,global:true}
+      // Page past the PostgREST row cap, including ties in creation time.
+      const rows=[],size=500
+      let count
+      do{
+        const {data,count:total,error}=await supabase.from('comments').select(columns,rows.length?{}:{count:'exact'})
+          .order('created_at',{ascending:false}).order('id',{ascending:false})
+          .range(rows.length,rows.length+size-1).abortSignal(AbortSignal.timeout(8000))
+        if(error)throw error
+        count??=total
+        rows.push(...data)
+        if(!data.length||count==null&&data.length<size)break
+      }while(count==null||rows.length<count)
+      cacheComments(rows)
+      return {rows,count,global:true}
     }catch{}
   }
-  const rows=localComments()
-  return {rows:rows.slice(0,5),count:rows.length}
+  return {rows:localComments()}
 }
 
-function preview(list,rows){
+function replyForm(row){
+  const form=document.createElement('form')
+  form.innerHTML=`<label><span></span><textarea name="reply" rows="2" required></textarea></label>
+    <div class="actions"><small role="status"></small><button class="primary" type="submit">Send Reply</button></div>`
+  const label=form.querySelector('span')
+  const input=form.elements.reply
+  const button=form.querySelector('button')
+  const status=form.querySelector('small')
+  const draft=replyDraft(row)
+  label.textContent=row.admin_reply?'Edit Reply':'Reply'
+  input.value=draft?.admin_reply??row.admin_reply??''
+  if(draft)status.textContent='Saved on this device. Send again when online to publish.'
+  else if(row.local)status.textContent='Local comment · Replies stay on this device.'
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    const text=input.value.trim()
+    if(!text){
+      status.textContent='Enter a reply before sending.'
+      input.focus()
+      return
+    }
+    if(button.disabled)return
+    button.disabled=input.readOnly=true
+    status.textContent='Sending…'
+    try{
+      status.textContent=await sendReply(row,text)
+      input.value=text
+      label.textContent='Edit Reply'
+    }catch{
+      status.textContent='Could not save the reply. Please try again.'
+    }finally{button.disabled=input.readOnly=false}
+  }
+  return form
+}
+
+function displayComments(list,rows){
   list.replaceChildren()
   if(!rows.length)list.textContent='No comments yet.'
   for(const row of rows){
     const li=document.createElement('li')
     const name=document.createElement('strong')
-    const date=document.createElement('time')
     const note=document.createElement('p')
     name.textContent=row.driver_name
-    date.textContent=relativeTime(row.created_at)
-    date.dateTime=row.created_at
-    date.title=new Date(row.created_at).toLocaleString()
     note.textContent=row.note
-    li.append(name,date,note)
+    li.append(name,timeLabel(row.created_at))
+    if(row.id!=null&&!row.local){
+      const id=document.createElement('small')
+      id.textContent=' #'+row.id
+      li.append(id)
+    }
+    li.append(note,replyForm(row))
     list.append(li)
   }
 }
@@ -188,7 +235,7 @@ function dashboard(){
         </div>
       </section>
     </div>
-    <section class="panel notes"><h2>Recent comments</h2><ol></ol></section>`
+    <section class="panel notes"><h2>All comments</h2><ol></ol></section>`
   const find=selector=>root.querySelector(selector)
   const put=(id,value)=>{find('#'+id).textContent=value}
   const button=find('#refresh')
@@ -221,7 +268,7 @@ function dashboard(){
       put(id,number(value))
       find('#'+id).parentElement.style.setProperty('--share',100*value/Math.max(1,qr,tips)+'%')
     }
-    preview(find('ol'),log.rows)
+    displayComments(find('ol'),log.rows)
     const source=global=>global?'Supabase':'this device only'
     put('status',`Events from ${source(stats.global)} · Comments from ${source(log.global)} · Updated ${new Date().toLocaleTimeString()}`)
     button.disabled=false

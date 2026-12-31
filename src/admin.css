@@ -58,10 +58,15 @@
 #confirm:hover{background:#ffbf3230}
 .manual small{font-size:13px}
 .notes ol{list-style:none;padding:0;margin:16px 0 0}
-.notes li{padding-top:14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.notes li{padding:16px;border:1px solid var(--line);background:#101923;border-radius:10px;overflow-wrap:anywhere}
 .notes li+li{margin-top:14px}
 .notes time{float:right;font-size:13px}
 .notes li p{white-space:pre-wrap;margin-top:4px}
+.notes form{margin-top:14px}
+.notes label{margin-bottom:10px;color:var(--mint)}
+.notes textarea{background:#0c131c;border-color:#405064;color:#f4f7fb}
+.notes .actions{justify-content:flex-end;flex-wrap:wrap}
+.notes small{font-size:13px;margin-right:auto}
 @media(max-width:970px){
   .stats{grid-template-columns:1fr 1fr}
   .breakdowns{grid-template-columns:1fr}

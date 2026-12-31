@@ -100,6 +100,10 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in a root `.env.local` file
 
 With no configuration or an unavailable initial feed, notes stay on the device and never post automatically. The form limits notes to 500 characters, waits 15 seconds between submissions and rejects immediate duplicates. These browser controls only apply to the form.
 
+The dashboard reads all comments in pages and uses the existing Supabase `reply_to_comment(target_id, reply_text)` RPC. It must update `admin_reply` and `replied_at` on the matching row. The schema script adds these columns and leaves the project-specific RPC and its permissions intact. The dashboard login only gates the UI. If the RPC accepts anonymous writes, anyone with the public key can publish a developer reply. Enforce developer authorization on the server for trusted replies.
+
+Offline, the dashboard can use its last cached comment list. Replies to global comments stay on the device until you select **Send Reply** again while online. Replies to local notes stay local.
+
 ### Portal analytics
 
 Run [supabase/analytics.sql](supabase/analytics.sql) once in the same Supabase SQL Editor. It creates the event table and the `portal_analytics` function for all-time totals. The anonymous client can insert events and request aggregate counts. Individual events are private. No service key is needed in the browser.

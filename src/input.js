@@ -14,6 +14,7 @@ const directions={
   KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back',KeyG:'horn'
 }
 const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
+const driving=new Set(['left','right','steer','brake','hand','throttle'])
 const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyV','Escape','KeyP',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 const deadZone=x=>Math.sign(x)*clamp((Math.abs(x)-.098)/.902,0,1)
 export class Input {
@@ -28,6 +29,9 @@ export class Input {
     this.controller=false
     this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,horn:0}
     const unlock=()=>app.audio.start()
+    const takeControl=type=>{
+      if(app.state.autopilot&&driving.has(type))app.action('pilot')
+    }
     addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||app.portalPaused||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
       this.controller=false
@@ -41,25 +45,38 @@ export class Input {
         if(!e.repeat)app.action('ignition')
       }else if(directions[code]){
         // A quick tap can start and end between two physics frames.
-        if(app.state.autopilot&&['left','right','brake','hand','throttle'].includes(directions[code])){
-          app.action('pilot')
-        }
+        takeControl(directions[code])
         this.keys.add(code)
       }else if(!e.repeat)app.action(code==='KeyM'&&e.shiftKey?'sound':code==='KeyI'&&e.shiftKey?'lowBeam':commands[code])
     })
     addEventListener('keyup',e=>this.keys.delete(e.code))
-    addEventListener('pointerdown',e=>{
-      if(!app.ready)return
+    const begin=(e,point)=>{
+      if(!app.ready||app.portalPaused)return
       this.controller=false
-      unlock()
-      const target=e.target.closest?.('[data-hold]')
+      const target=point.target.closest?.('[data-hold]')
       if(target&&!app.menu.page){
         e.preventDefault()
-        this.deck.begin(e,target)
+        takeControl(target.dataset.hold)
+        this.deck.begin(point,target)
       }
-    })
+      unlock()
+    }
+    addEventListener('pointerdown',e=>begin(e,e),{passive:false})
     addEventListener('pointermove',e=>this.deck.move(e),{passive:true})
     for(const ev of ['pointerup','lostpointercapture','pointercancel'])addEventListener(ev,e=>this.deck.end(e.pointerId))
+    // Older embedded browsers expose Touch Events only. Keep each finger independent.
+    if(!window.PointerEvent&&'ontouchstart' in window){
+      const point=t=>({target:t.target,pointerId:t.identifier,clientX:t.clientX,clientY:t.clientY})
+      addEventListener('touchstart',e=>{
+        for(const t of e.changedTouches)begin(e,point(t))
+      },{passive:false})
+      addEventListener('touchmove',e=>{
+        for(const t of e.changedTouches)this.deck.move(point(t))
+      },{passive:true})
+      for(const ev of ['touchend','touchcancel'])addEventListener(ev,e=>{
+        for(const t of e.changedTouches)this.deck.end(t.identifier)
+      })
+    }
     addEventListener('resize',()=>this.deck.clear())
     addEventListener('gamepaddisconnected',()=>{this.pad=null;this.pressed=[];this.feedback.attach(null)})
     addEventListener('blur',()=>this.clear())

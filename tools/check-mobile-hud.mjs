@@ -39,6 +39,8 @@ try{
  await page.addInitScript(()=>{
    localStorage.setItem('strada-passo-sera-1',JSON.stringify({quality:1,muted:true,frameLimit:1}))
  })
+ await page.route('https://**/*',r=>r.fulfill({json:[]}))
+ await page.routeWebSocket('wss://**/*',ws=>ws.close())
  await page.route('**/game.html',r=>r.fulfill({status:302,headers:{location:'/game.html?diagnostics=1'}}))
  await page.goto(web.origin,{waitUntil:'domcontentloaded'})
  await page.locator('#launch').tap()
@@ -63,6 +65,23 @@ try{
    app.action=name=>{taps.push(name);original(name)}
  })
  const cdp=await page.context().newCDPSession(page)
+ for(const hold of ['steer','throttle','brake','hand','left','right']){
+   await frame.evaluate(hold=>{
+     app.prefs.steering=Number(hold==='left'||hold==='right')
+     app.hud.updatePrefs(app.prefs)
+     if(!app.state.autopilot)app.action('pilot')
+   },hold)
+   assert.equal(await frame.evaluate(()=>app.state.autopilot),true)
+   const button=frame.locator('[data-hold="'+hold+'"]')
+   assert.deepEqual(await button.evaluate(el=>{
+     const style=getComputedStyle(el)
+     return [style.touchAction,style.userSelect,style.pointerEvents]
+   }),['none','none','auto'])
+   await button.tap()
+   assert.equal(await frame.evaluate(()=>app.state.autopilot),false,hold)
+ }
+ await frame.evaluate(()=>{app.prefs.steering=0;app.hud.updatePrefs(app.prefs)})
+ console.log('Steering, brake, handbrake and accelerator taps took control')
  for(const [width,height] of [[844,390],[915,412]]){
    await page.setViewportSize({width,height})
    await frame.waitForFunction(w=>innerWidth===w,width)
